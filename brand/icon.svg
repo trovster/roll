@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <rect width="512" height="512" fill="#ffc65c"/>
-  <g fill="none" stroke-width="30"><path d="M-20 398H532" stroke="#ff8a3c"/><path d="M-20 430H532" stroke="#ff6f91"/><path d="M-20 462H532" stroke="#19a99e"/></g>
-  <g transform="translate(256 236)"><circle r="186" fill="#d8432f"/><circle r="152" fill="none" stroke="#fff6e6" stroke-width="15" stroke-linecap="round" stroke-dasharray="59 36.5"/><rect x="-17" y="-128" width="34" height="80" rx="17" fill="#ffc65c" transform="rotate(0)"/><rect x="-17" y="-128" width="34" height="80" rx="17" fill="#ffc65c" transform="rotate(72)"/><rect x="-17" y="-128" width="34" height="80" rx="17" fill="#ffc65c" transform="rotate(144)"/><rect x="-17" y="-128" width="34" height="80" rx="17" fill="#ffc65c" transform="rotate(216)"/><rect x="-17" y="-128" width="34" height="80" rx="17" fill="#ffc65c" transform="rotate(288)"/><circle r="54" fill="#fff6e6"/><circle r="25" fill="#d8432f"/></g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="177 61 170 170" width="512" height="512">
+  <rect x="177" y="61" width="170" height="170" fill="#ffc65c"/>
+  <g fill="none" stroke-linecap="round"><g stroke="#d8432f" stroke-width="30"><circle cx="262" cy="146" r="52"/></g><g stroke="#fff6e6" stroke-width="5"><circle cx="262" cy="146" r="52" stroke-dasharray="25.8 15.04"/></g></g>
+  <circle cx="262" cy="146" r="17" fill="#d8432f"/><circle cx="262" cy="146" r="7" fill="#fff6e6"/>
 </svg>
