@@ -18,7 +18,7 @@ Sunshine fills the small sun in the corner and shade cools it. Fill it up and ev
 | Hop | Flick up | Flick up | Space |
 | Crouch and coast | Hold | Hold | Hold C |
 | Spin | Hop from a crouch | Hop from a crouch | Hop from a crouch |
-| Pause / take a photo | Buttons, top right | Buttons, top right | P or Escape / F |
+| Pause / take a photo | Buttons, top right | Buttons, top right | Escape / P |
 | Mute | Button, top right | Button, top right | M |
 
 The path steers for you, so carving only moves you from side to side. Where it divides, the side you're on is the way you'll go. Nothing is ever in the way, and the ducks and pigeons look after themselves.

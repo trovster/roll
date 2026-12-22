@@ -83,7 +83,7 @@ export class Input {
     for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, e => e.preventDefault(), { signal, passive: false })
     addEventListener('keydown', e => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return
-      if (!e.repeat) { if (e.code === 'KeyF') actions.photo(); if (e.code === 'KeyP' || e.code === 'Escape') actions.pause(); if (e.code === 'KeyM') actions.mute() }
+      if (!e.repeat) { if (e.code === 'KeyP') actions.photo(); if (e.code === 'Escape') actions.pause(); if (e.code === 'KeyM') actions.mute() }
       // Space presses a button that has the focus.
       if (!actions.rolling() || (e.code === 'Space' && e.target instanceof HTMLElement && e.target.closest('button'))) return
       if ([...LEFT, ...RIGHT, ...AHEAD, ...BACK, 'Space'].includes(e.code)) e.preventDefault()
