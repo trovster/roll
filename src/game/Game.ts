@@ -121,7 +121,13 @@ export class Game {
 
     this.choice = readChoice()
     for (const k of ['season', 'park', 'outfit'] as const) if (options[k]) Object.assign(this.choice, { [k]: options[k] })
-    this.wardrobe = new Wardrobe(root, this.choice, this.begun, what => { this.wake(); if (what === 'place') this.travel(); if (what === 'look') this.dress(); this.sound?.tap(); if (what !== 'look') this.cutTo() })
+    this.wardrobe = new Wardrobe(root, this.choice, this.begun, what => {
+      this.wake(); this.sound?.tap()
+      if (what === 'look') return this.dress()
+      if (what === 'tab') return this.cutTo()
+      // A new park takes a moment to grow, so show the choice first.
+      setTimeout(() => { this.travel(); this.cutTo() }, 40)
+    })
     this.dress(); this.travel(false)
 
     const { signal } = this.controller, on = (id: string, act: () => void) => byId(id).addEventListener('click', () => { this.wake(); act() }, { signal })
@@ -181,10 +187,11 @@ export class Game {
   /** Turns the skater so that the sun is on their face and nothing stands between them and the camera. */
   private face() {
     const { park, light } = this.skate, { x, z } = this.skate.where(), sun = sunOf(light.season), to = Math.atan2(sun.x, sun.z)
-    const things = [...park.trees, ...park.bushes, ...park.bumps]
-    const clear = (a: number) => { let gap = 9; for (const t of things) { const dx = t.x - x, dz = t.z - z, on = clamp(dx * Math.sin(a) + dz * Math.cos(a), 0, 7); gap = Math.min(gap, Math.hypot(dx - Math.sin(a) * on, dz - Math.cos(a) * on)) } return Math.min(gap, park.clear(x + Math.sin(a) * 4.5, z + Math.cos(a) * 4.5) < 7 ? 9 : 0) }
-    const ways = [0.55, -0.55, 0.9, -0.9, 0.2, 1.4, -1.4, 1.9, -1.9, 2.5].map(a => to + a)
-    this.facing = ways.find(a => clear(a) > 1.9) ?? ways.sort((a, b) => clear(b) - clear(a))[0]!
+    const things = [...park.trees.map(t => ({ ...t, r: t.evergreen ? t.r : 0.5 })), ...park.bushes, ...park.bumps, ...this.view!.stands]
+    // How much room there is beside a line from the skater to the camera.
+    const room = (a: number) => { let gap = 1.3; for (const t of things) { const dx = t.x - x, dz = t.z - z, on = clamp(dx * Math.sin(a) + dz * Math.cos(a), 0, 9.5); gap = Math.min(gap, Math.hypot(dx - Math.sin(a) * on, dz - Math.cos(a) * on) - t.r) } return gap }
+    const score = (off: number) => room(to + off) - 0.45 * Math.abs(Math.abs(off) - 0.55)
+    this.facing = to + Array.from({ length: 31 }, (_, i) => (i - 15) / 5).reduce((a, b) => score(b) > score(a) ? b : a)
     this.turned = 0
   }
   private laceUp() {

@@ -46,6 +46,8 @@ interface Flock { x: number; z: number; ground: number; flying: number; age: num
 /** Everything you see in the park except the skater and the sky. Made afresh for each park and season. */
 export class ParkView {
   readonly root = new Group()
+  /** Benches and lamps, which can get between the camera and the skater. */
+  readonly stands: { x: number; z: number; r: number }[] = []
   readonly bumps = new Map<Bump, Mesh>()
   private park: Park
   private palette: Palette
@@ -182,6 +184,7 @@ float specks(vec2 p, float size, float much, float blur) { vec2 c = floor(p / si
     }
     const many = (shape: BufferGeometry, list: Matrix4[]) => { const mesh = this.own(new InstancedMesh(shape, solid, max(1, list.length))); list.forEach((t, i) => mesh.setMatrixAt(i, t)); mesh.count = list.length; mesh.frustumCulled = false }
     many(Props.bench(), benches); many(Props.lamp(), lamps)
+    for (const [list, r] of [[benches, 1], [lamps, 0.3]] as const) for (const t of list) this.stands.push({ x: t.elements[12]!, z: t.elements[14]!, r })
     for (const name in park.data.nodes) {
       const [x, z] = park.data.nodes[name]!, ways = park.data.paths.flatMap(([a, b, via]) => [...(a === name ? [via[0]!] : []), ...(b === name ? [via.at(-1)!] : [])]).map(v => Math.atan2(v[1] - z, v[0] - x))
       const sign = this.own(new Mesh(Props.signpost(ways), solid)); sign.position.set(x, park.height(x, z), z)

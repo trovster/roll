@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Matrix4, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three'
+import { BackSide, DoubleSide, Group, InstancedMesh, Matrix4, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three'
 import type { Bone, Material } from 'three'
 import { BODY_IDS, SCALE, figure, head, helmet, joints } from './Body.ts'
 import type { BodyId } from './Body.ts'
@@ -33,7 +33,8 @@ export class Skater {
 
   /** `treat` lets the park add its shade to each material. */
   constructor(treat: (material: MeshStandardMaterial) => void = () => {}) {
-    this.materials = Object.fromEntries(SLOTS.map(slot => { const m = new MeshStandardMaterial({ vertexColors: true, ...FINISH[slot] }); m.name = slot; treat(m); return [slot, m] })) as Record<Slot, MeshStandardMaterial>
+    // Both sides, because you can see up inside a hem when they crouch.
+    this.materials = Object.fromEntries(SLOTS.map(slot => { const m = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, shadowSide: BackSide, ...FINISH[slot] }); m.name = slot; treat(m); return [slot, m] })) as Record<Slot, MeshStandardMaterial>
   }
 
   wear(look: Look) {

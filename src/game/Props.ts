@@ -127,7 +127,7 @@ export function tuft() {
 function up(g: BufferGeometry) { const n = g.attributes.normal!; for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); return g }
 export function flower(leafOnly = false) {
   const build = new Build(0.03)
-  if (leafOnly) return up(build.tri(() => colour.setScalar(1), [-0.055, 0.012, 0], [0, 0.02, -0.035], [0.065, 0.03, 0.004], [0, 0.012, 0.036]).done())
+  if (leafOnly) return up(build.tri(() => colour.setScalar(1), [-0.055, 0.012, 0], [0, 0.012, 0.036], [0.065, 0.03, 0.004], [0, 0.02, -0.035]).done())
   build.tri('#5f9a3e', [-0.004, 0, 0], [0.004, 0, 0], [0, 0.15, 0])
   for (let i = 0; i < 5; i++) { const t = i / 5 * TAU, s = (i + 0.86) / 5 * TAU, r = 0.036; build.tri(() => colour.setScalar(1), [0, 0.148, 0], [cos(t) * r, 0.158, sin(t) * r], [cos((t + s) / 2) * r * 1.25, 0.16, sin((t + s) / 2) * r * 1.25], [cos(s) * r, 0.158, sin(s) * r]) }
   build.tri('#ffcf4a', ...[0, 1, 2, 3, 4].map((i): V3 => [cos(i / 5 * TAU) * 0.012, 0.163, sin(i / 5 * TAU) * 0.012]))

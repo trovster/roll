@@ -28,9 +28,9 @@ export function skates(kit: Kit, id: BodyId, kind: SkateId) {
     kit.grid('boots', foot, 1, 24, 22, (u, v) => sole(0.5 - Math.cos(v * Math.PI) / 2, u * TAU), { round: true, flip: true })
     // The cuff follows the shin and the foot follows the ankle, so that the boot flexes instead of poking through a trouser leg.
     const boot: Tie = (_, y) => [foot, 'Shin' + sideOf(side), smooth(0.09, 0.24, y)]
-    const cuff = CUFF[kind], shaft = (a: number, y: number, off = 0): V3 => { const [px, , pz] = leg(a, y, 0), grow = quad ? 0.009 : 0.016; const lean = quad ? 0 : (y - 0.1) * 0.09; return [side * HIP + (px - HIP) * 1 + (grow + off) * sin(a), y, pz * 1.02 + lean + (grow + off) * cos(a) - 0.004] }
+    const cuff = CUFF[kind], shaft = (a: number, y: number, off = 0): V3 => { const [px, , pz] = leg(a, y, 0), grow = quad ? 0.0145 : 0.016; const lean = quad ? 0 : (y - 0.1) * 0.09; return [side * HIP + (px - HIP) * 1 + (grow + off) * sin(a), y, pz * 1.02 + lean + (grow + off) * cos(a) - 0.004] }
     kit.wear('boots', boot, 1, shaft, 0.062, cuff - (quad ? 0 : 0.012), quad ? 0.001 : (_, a) => 0.001 + 0.004 * smooth(-0.2, -1, cos(a)), { nu: 26, tuck: 6 })
-    kit.wear('plain', boot, '#23272f', shaft, cuff - 0.02, cuff + 0.012, quad ? 0.0015 : -0.003, { nu: 24, nv: 3, tuck: 3 })
+    kit.wear('plain', boot, '#23272f', shaft, cuff - 0.02, cuff + 0.012, quad ? 0.0032 : -0.003, { nu: 26, nv: 3, tuck: 3 })
     if (quad) {
       // Laces up the front, a stitched toe, a stacked heel, plates and trucks.
       const up = (t: number): V3 => { if (t < 0.45) { const p = sole(lerp(0.78, 0.44, t / 0.45), 0, 0.003); return p } const y = lerp(0.1, cuff - 0.02, (t - 0.45) / 0.55), p = shaft(0, y, 0.005); return p }

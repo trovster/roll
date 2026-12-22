@@ -86,7 +86,7 @@ class Flakes {
         f.x += f.vx * dt; f.y = max(f.floor + 0.01, f.y + f.vy * dt); f.z += f.vz * dt; f.phase += f.spin * dt * 0.5
       }
       const k = f.size * smooth(0, 0.7, f.life)
-      this.mesh.setMatrixAt(i, m.compose(v.set(f.x, f.y, f.z), q.setFromEuler(e.set(down ? 0 : sin(f.phase * 1.7) * 1.3, f.phase, down ? 0 : cos(f.phase * 1.3) * 1.2)), s.set(k, k, k)))
+      this.mesh.setMatrixAt(i, m.compose(v.set(f.x, f.y, f.z), q.setFromEuler(e.set(down ? 0 : sin(f.phase * 1.7) * 0.9, f.phase, down ? 0 : cos(f.phase * 1.3) * 0.8)), s.set(k, k, k)))
     })
     this.mesh.instanceMatrix.needsUpdate = true
   }
@@ -207,7 +207,7 @@ export class Effects {
     if (rolling && go > 0.5) {
       const grounded = skate.air === 0
       if (gold > 0.3 && grounded) for (let n = this.due('spark', 26 * gold, dt); n > 0; n--) { const f = feet[n % 2]!; dots.add(f.x + between(-0.08, 0.08), skater.y + between(0.02, 0.12), f.z + between(-0.08, 0.08), fx * go * between(0.1, 0.4) + between(-0.4, 0.4), between(0.2, 1), fz * go * between(0.1, 0.4) + between(-0.4, 0.4), random() < 0.4 ? '#fff0b8' : '#ffbe4a', { size: between(0.03, 0.07), life: between(0.6, 1.5), fall: 0.35, drag: 1.2, glow: true }) }
-      if (this.trail === 'petals' && grounded) for (let n = this.due('petals', 15 * min(1, go / 4), dt); n > 0; n--) { const f = feet[n % 2]!; flakes.add(f.x, skater.y + between(0.03, 0.12), f.z, fx * go * 0.25 + between(-0.7, 0.7), between(0.4, 1.7), fz * go * 0.25 + between(-0.7, 0.7), ['#ffb7cf', '#ff8fb5', '#fff0f4', '#ffd3a8'][floor(random() * 4)]!, between(0.45, 0.8), between(3, 5), skater.y) }
+      if (this.trail === 'petals' && grounded) for (let n = this.due('petals', 15 * min(1, go / 4), dt); n > 0; n--) { const f = feet[n % 2]!; flakes.add(f.x, skater.y + between(0.03, 0.12), f.z, fx * go * 0.25 + between(-0.7, 0.7), between(0.4, 1.7), fz * go * 0.25 + between(-0.7, 0.7), ['#ffb7cf', '#ff8fb5', '#fff0f4', '#ffd3a8'][floor(random() * 4)]!, between(0.7, 1.1), between(3, 5), skater.y) }
       feet.forEach((f, i) => this.tracks[i]!.draw(f.x, skater.y + 0.014, f.z, grounded ? clamp(this.wet / 9, 0, 1) * 0.55 : 0))
       this.wet = max(0, this.wet - go * dt)
     }
