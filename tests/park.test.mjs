@@ -37,9 +37,6 @@ for (const id of PARK_IDS) {
       assert.equal(new Set([...seen].filter(l => l.path >= 0)).size, park.paths * 2)
     }
   })
-  test(`${id}: there is always a clear way past a bump`, () => {
-    for (const b of park.bumps) assert(WIDTH / 2 + Math.abs(b.across) - b.r > 2.5)
-  })
 }
 test('the light map matches the shadows of the trees', () => {
   const park = parks.bandstand

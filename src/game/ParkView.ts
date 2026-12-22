@@ -2,7 +2,7 @@ import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Insta
 import type { Camera, Material } from 'three'
 import { clamp, hash, lerp, mulberry32, noise, smooth } from '../sim/Noise.ts'
 import { WIDTH } from '../sim/Park.ts'
-import type { Bump, Park, Spot } from '../sim/Park.ts'
+import type { Park, Spot } from '../sim/Park.ts'
 import type { Light } from '../sim/Shade.ts'
 import { SPOTS } from '../sim/Skate.ts'
 import type { Skate, SpotKind } from '../sim/Skate.ts'
@@ -10,7 +10,7 @@ import { UNIFORMS, treat } from './Daylight.ts'
 import * as Props from './Props.ts'
 import type { Palette } from './Seasons.ts'
 
-const { PI, abs, cos, floor, hypot, max, sin } = Math, TAU = PI * 2
+const { PI, cos, floor, hypot, max, sin } = Math, TAU = PI * 2
 /** Metres below the paths. */
 const WATER = -0.36
 /** How far away grass stands up, trees lose their detail, and trees stop. */
@@ -48,7 +48,6 @@ export class ParkView {
   readonly root = new Group()
   /** Benches and lamps, which can get between the camera and the skater. */
   readonly stands: { x: number; z: number; r: number }[] = []
-  readonly bumps = new Map<Bump, Mesh>()
   private park: Park
   private palette: Palette
   private season: Light['season']
@@ -58,7 +57,6 @@ export class ParkView {
   private seen = new Matrix4()
   private spots?: { mesh: InstancedMesh; each: number; matrices: Matrix4[] }
   private gone = new Map<Spot, number>()
-  private balls = new Map<Bump, { t: number; vx: number; vz: number; from: Vector3 }>()
   private ducks?: InstancedMesh
   private pigeons: InstancedMesh
   private flap = { value: 0 }
@@ -189,9 +187,6 @@ float specks(vec2 p, float size, float much, float blur) { vec2 c = floor(p / si
       const [x, z] = park.data.nodes[name]!, ways = park.data.paths.flatMap(([a, b, via]) => [...(a === name ? [via[0]!] : []), ...(b === name ? [via.at(-1)!] : [])]).map(v => Math.atan2(v[1] - z, v[0] - x))
       const sign = this.own(new Mesh(Props.signpost(ways), solid)); sign.position.set(x, park.height(x, z), z)
     }
-    const shapes = { planter: Props.planter(), football: Props.football(), branch: Props.branch() }
-    this.made.push(...Object.values(shapes))
-    for (const b of park.bumps) { const mesh = new Mesh(shapes[b.kind], solid); mesh.position.set(b.x, park.height(b.x, b.z), b.z); mesh.rotation.y = b.heading + (b.kind === 'branch' ? 0.5 : 0); this.root.add(mesh); this.bumps.set(b, mesh) }
   }
   private landmarks(solid: Material) {
     const { park } = this
@@ -325,9 +320,6 @@ float specks(vec2 p, float size, float much, float blur) { vec2 c = floor(p / si
     for (let n = i * each; n < (i + 1) * each; n++) { m.copy(matrices[n]!); m.elements[13] = y + (m.elements[13]! - y) * k; if (k < 1 && n % 3) m.scale(size.set(0, 0, 0)); mesh.setMatrixAt(n, m) }
     mesh.instanceMatrix.needsUpdate = true
   }
-  /** A football rolls off when it's touched. */
-  kick(b: Bump, heading: number) { const mesh = this.bumps.get(b)!; if (b.kind === 'football') this.balls.set(b, { t: 0, vx: sin(heading) * 7 - cos(heading) * 1.4, vz: cos(heading) * 7 + sin(heading) * 1.4, from: mesh.position.clone() }) }
-
   update(dt: number, camera: Camera, skate: Skate, skater: Vector3) {
     this.time += dt
     const f = camera.getWorldDirection(at), l = hypot(f.x, f.z) || 1, fx = f.x / l, fz = f.z / l, { x, z } = camera.position, s = this.seen.elements
@@ -336,13 +328,6 @@ float specks(vec2 p, float size, float much, float blur) { vec2 c = floor(p / si
     UNIFORMS.parkFocus.value.set(lerp(x, skater.x, 0.6) + fx * 5, 0, lerp(z, skater.z, 0.6) + fz * 5)
     this.mow(UNIFORMS.parkFocus.value.x, UNIFORMS.parkFocus.value.z)
     for (const [spot, t] of this.gone) if (hypot(spot.x - skater.x, spot.z - skater.z) > 70) { this.gone.delete(spot); this.heap(spot, 1) } else this.gone.set(spot, t + dt)
-    for (const [b, ball] of this.balls) {
-      const mesh = this.bumps.get(b)!, v = Math.exp(-ball.t * 0.9)
-      ball.t += dt; mesh.position.x += ball.vx * v * dt; mesh.position.z += ball.vz * v * dt
-      mesh.position.y = this.park.height(mesh.position.x, mesh.position.z) + abs(sin(ball.t * 6)) * 0.3 * Math.exp(-ball.t * 2)
-      mesh.rotation.x += 40 * v * dt * 0.6
-      if (ball.t > 6 && hypot(ball.from.x - skater.x, ball.from.z - skater.z) > 50) { mesh.position.copy(ball.from); this.balls.delete(b) }
-    }
     this.birds(dt, skate, skater)
   }
 

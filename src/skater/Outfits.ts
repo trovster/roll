@@ -38,6 +38,15 @@ function vest(kit: Kit, f: Figure, shade: Shade, hem: number, off: number) {
   for (const side of SIDES) kit.grid('main', 'Chest', shade, 4, 18, (u, v) => { const a = lerp(0.62, PI - 0.62, v), w = (u - 0.5) * 0.05, y = lerp(1.4, 1.472, sin(v * PI) ** 0.7), [x, , z] = f.torso(side * a, y, 0.0065); return [x * 0.86 + w, y, z] })
   skin(kit, f, 'arm', 0.872, 1.4545)
 }
+/** A T-shirt. `loose` is how far it hangs off the body. */
+function tee(kit: Kit, f: Figure, loose = 1) {
+  top(kit, f, 'main', cloth, 0.905, (y, a) => 0.0085 + loose * (0.002 + 0.011 * smooth(1.2, 0.92, y) + 0.003 * sin(a * 5 + y * 9) * smooth(1.18, 0.95, y)), 0.0022)
+  sleeves(kit, f, 'main', cloth, 1.262, y => 0.0085 + 0.0095 * smooth(1.4, 1.27, y), 0.0014)
+  skin(kit, f, 'arm', 0.872, 1.29)
+  kit.wear('main', 'Chest', 0.86, (a, y, o = 0) => { const [x, , z] = f.torso(a, y, o); return [x, y + 0.004 * cos(a), z] }, 1.472, 1.492, 0.0105, { nu: 36, nv: 3 })
+}
+/** A band round each sleeve of a T-shirt. */
+function bands(kit: Kit, f: Figure) { for (const side of SIDES) kit.strip('second', f.tie.arm(side), 1, f.arm(side), 0, TAU, 1.268, 0.015, 0.0205, 24, 1) }
 /** Knee, elbow and wrist pads. */
 function pad(kit: Kit, f: Figure, part: 'arm' | 'leg', y: number, tall: number, off: number) {
   for (const side of SIDES) {
@@ -55,28 +64,31 @@ function strokes(kit: Kit, slot: 'second' | 'plain' | 'main', tie: Parameters<Ki
 }
 
 function neon(kit: Kit, f: Figure, skates: SkateId) {
-  vest(kit, f, cloth, 0.985, 0.0045)
+  // A leotard for her and a T-shirt for him, with the same zigzags.
+  const him = f.id === 'man', over = him ? 0.0075 : 0
+  if (him) { tee(kit, f, 0.6); bands(kit, f) } else vest(kit, f, cloth, 0.985, 0.0045)
   const on = f.torso, zig = (y: number, n: number, tall: number) => Array.from({ length: n * 2 + 1 }, (_, i) => [i / (n * 2) * TAU, y + (i % 2 ? tall : 0)] as const)
-  strokes(kit, 'second', f.tie.torso, 1, on, zig(1.2, 7, 0.045), 0.015, 0.0075)
-  strokes(kit, 'plain', f.tie.torso, '#fff36b', on, zig(1.165, 7, 0.045), 0.011, 0.0072)
+  strokes(kit, 'second', f.tie.torso, 1, on, zig(1.2, 7, 0.045), 0.015, 0.0075 + over)
+  strokes(kit, 'plain', f.tie.torso, '#fff36b', on, zig(1.165, 7, 0.045), 0.011, 0.0072 + over)
   seat(kit, f, 'second', cloth, 0.955, 0.0045)
   legs(kit, f, 'second', cloth, CUFF[skates] - 0.018, 0.972, 0.0025, 0.0004)
-  // A high-cut leotard over the leggings.
-  kit.wear('main', f.tie.torso, cloth, (a, y, o = 0) => f.torso(a, y, o + 0.014 * smooth(1, 0.94, y)), a => 0.905 + 0.075 * abs(sin(a)) ** 2.5, 1.02, 0.0062, { nu: 48, nv: 7 })
+  // It's cut high over the leggings.
+  if (!him) kit.wear('main', f.tie.torso, cloth, (a, y, o = 0) => f.torso(a, y, o + 0.014 * smooth(1, 0.94, y)), a => 0.905 + 0.075 * abs(sin(a)) ** 2.5, 1.02, 0.0062, { nu: 48, nv: 7 })
   // Leg warmers fall over the top of a quad, and tuck into an inline skate.
-  const over = skates === 'quad' ? 0.01 : -0.003
+  const flop = skates === 'quad' ? 0.01 : -0.003
   for (const side of SIDES) {
-    kit.wear('main', f.tie.leg(side), (_, y) => 0.86 + 0.14 * sin(y * 420), f.leg(side), CUFF[skates] - (over > 0 ? 0.035 : 0), 0.42, (y, a) => 0.0135 + 0.0055 * sin((y - 0.2) * 74 + sin(a * 2) * 0.6) + over * smooth(0.31, 0.25, y), { nu: 26, nv: 26 })
+    kit.wear('main', f.tie.leg(side), (_, y) => 0.86 + 0.14 * sin(y * 420), f.leg(side), CUFF[skates] - (flop > 0 ? 0.035 : 0), 0.42, (y, a) => 0.0135 + 0.0055 * sin((y - 0.2) * 74 + sin(a * 2) * 0.6) + flop * smooth(0.31, 0.25, y), { nu: 26, nv: 26 })
     kit.wear('second', f.tie.arm(side), rib, f.arm(side), 0.925, 0.985, 0.008, { nu: 20 })
   }
   hands(kit, f.id)
 }
 function derby(kit: Kit, f: Figure, skates: SkateId) {
-  vest(kit, f, cloth, 0.95, 0.005)
-  for (const [y, w] of [[0.965, 0.014], [0.989, 0.007]] as const) kit.strip('second', f.tie.torso, 1, f.torso, 0, TAU, y, w, 0.009, 44)
+  const him = f.id === 'man'
+  if (him) { tee(kit, f, 0.5); bands(kit, f) } else vest(kit, f, cloth, 0.95, 0.005)
+  for (const [y, w] of [[0.965, 0.014], [0.989, 0.007]] as const) kit.strip('second', f.tie.torso, 1, f.torso, 0, TAU, y, w, him ? 0.0205 : 0.009, 44)
   // Number 8, front and back.
   for (const [mid, k] of [[PI, 1], [0, 0.72]] as const) for (const [y, r] of [[1.318, 0.031], [1.246, 0.037]] as const)
-    kit.line('plain', f.tie.torso, '#fff8ee', Array.from({ length: 18 }, (_, i) => { const t = i / 18 * TAU; return f.torso(mid + sin(t) * r * k * 0.86 / 0.16, 1.28 + (y - 1.28) * k + cos(t) * r * k, 0.0072) }), 0.0068 * k, { n: 6, loop: true, steps: 40 })
+    kit.line('plain', f.tie.torso, '#fff8ee', Array.from({ length: 18 }, (_, i) => { const t = i / 18 * TAU; return f.torso(mid + sin(t) * r * k * 0.86 / 0.16, 1.28 + (y - 1.28) * k + cos(t) * r * k, him ? 0.0145 : 0.0072) }), 0.0068 * k, { n: 6, loop: true, steps: 40 })
   seat(kit, f, 'plain', '#262a38', 0.97, 0.006, 0.0012)
   legs(kit, f, 'plain', '#262a38', 0.745, 0.972, 0.007, 0.001)
   skin(kit, f, 'leg', 0.56, 0.76)
@@ -88,10 +100,7 @@ function derby(kit: Kit, f: Figure, skates: SkateId) {
   hands(kit, f.id, 'guards')
 }
 function summer(kit: Kit, f: Figure, skates: SkateId) {
-  top(kit, f, 'main', cloth, 0.905, (y, a) => 0.0105 + 0.011 * smooth(1.2, 0.92, y) + 0.003 * sin(a * 5 + y * 9) * smooth(1.18, 0.95, y), 0.0022)
-  sleeves(kit, f, 'main', cloth, 1.262, y => 0.0085 + 0.0095 * smooth(1.4, 1.27, y), 0.0014)
-  skin(kit, f, 'arm', 0.872, 1.29)
-  kit.wear('main', 'Chest', 0.86, (a, y, o = 0) => { const [x, , z] = f.torso(a, y, o); return [x, y + 0.004 * cos(a), z] }, 1.472, 1.492, 0.0105, { nu: 36, nv: 3 })
+  tee(kit, f)
   // Three stripes across the chest and back, as on the skier's jacket.
   for (const [i, c] of ['#fff8ee', '#ff8a4a', '#fff8ee'].entries()) kit.strip('plain', f.tie.torso, c, f.torso, 0, TAU, 1.262 + i * 0.0185, 0.0145, 0.0142, 48)
   seat(kit, f, 'second', cloth, 0.985, 0.0095, 0.0016)
@@ -145,10 +154,11 @@ function business(kit: Kit, f: Figure, skates: SkateId) {
   kit.ball('metal', 'Spine', '#2a2f3b', f.torso(0.09, 1.065, 0.022), [0.007, 0.007, 0.004], turned(), 10)
   // The vent at the back.
   kit.line('main', 'Pelvis', 0.55, [f.torso(PI, 0.85, 0.0315), f.torso(PI, 0.93, 0.0275), f.torso(PI, 1, 0.02)], 0.0024, { n: 5, steps: 6 })
-  // The tie hangs from its own joint, so that it can fly over a shoulder.
+  // The tie has its own joints, so that it can flap in the wind.
+  const knots: Tie = (_, y) => y > 1.29 ? ['Tie', 'Tie2', smooth(1.375, 1.315, y)] : ['Tie2', 'Tie3', smooth(1.26, 1.2, y)]
   kit.ball('second', 'Tie', 1, [0, 1.462, f.torso(0, 1.462, 0.012)[2]], [0.015, 0.017, 0.012])
   // Both sides, because it flies.
-  for (const flip of [true, false]) kit.grid('second', 'Tie', (_, y) => 0.88 + 0.14 * Number(sin(y * 170) > 0), 4, 20, (u, v) => { const y = lerp(1.455, 1.11, v), w = lerp(0.012, 0.03, smooth(0, 0.8, v)) * (1 - smooth(0.9, 1, v) * abs(u - 0.5) * 0.2), x = (u - 0.5) * 2 * w; return [x, y - 0.03 * smooth(0.86, 1, v) * (1 - abs(u - 0.5) * 2), f.torso(0, y, 0.013)[2] - abs(x) * 0.12] }, { flip })
+  for (const flip of [true, false]) kit.grid('second', knots, (_, y) => 0.88 + 0.14 * Number(sin(y * 170) > 0), 4, 20, (u, v) => { const y = lerp(1.455, 1.11, v), w = lerp(0.012, 0.03, smooth(0, 0.8, v)) * (1 - smooth(0.9, 1, v) * abs(u - 0.5) * 0.2), x = (u - 0.5) * 2 * w; return [x, y - 0.03 * smooth(0.86, 1, v) * (1 - abs(u - 0.5) * 2), f.torso(0, y, 0.013)[2] - abs(x) * 0.12] }, { flip })
   seat(kit, f, 'main', cloth, 0.99, 0.0085, 0.001)
   legs(kit, f, 'main', cloth, 0.345, 0.972, y => 0.0125 + 0.009 * smooth(0.6, 0.36, y), 0.0018)
   // Rolled up, with a turn-up and loud socks.

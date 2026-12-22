@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three'
+import { BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Quaternion, Vector3 } from 'three'
 import { hash, lerp, mulberry32, noise } from '../sim/Noise.ts'
 
 const { PI, abs, cos, hypot, max, min, sin } = Math, TAU = PI * 2
@@ -172,24 +172,6 @@ export function signpost(ways: number[]) {
   })
   return build.done()
 }
-export function planter() {
-  const build = new Build(0.05)
-  build.tube('#c96f4c', [0, 0.2, 0], 0.29, 0.4, 0.4, 10).tube('#d98260', [0, 0.4, 0], 0.435, 0.435, 0.07, 10).tube('#5a4334', [0, 0.43, 0], 0.37, 0.37, 0.03, 10)
-  for (let i = 0; i < 7; i++) build.ball('#5b9c4c', [cos(i * 2.4) * 0.2, 0.53, sin(i * 2.4) * 0.2], [0.17, 0.13, 0.17], 0)
-  for (let i = 0; i < 16; i++) { const r = 0.09 + (i * 7 % 5) * 0.06, t = i * 2.39; build.ball(['#ff6f91', '#ffd84d', '#ffffff', '#b57bea'][i % 4]!, [cos(t) * r, 0.65 + (i * 3 % 4) * 0.025, sin(t) * r], 0.05, 0) }
-  return build.done()
-}
-export function football() {
-  const spots = new IcosahedronGeometry(1, 0).attributes.position!, build = new Build(0.02), tops: V3[] = []
-  for (let i = 0; i < spots.count; i++) tops.push([spots.getX(i), spots.getY(i), spots.getZ(i)])
-  return build.add(new SphereGeometry(0.115, 14, 10), (x, y, z) => { const r = hypot(x, y - 0.115, z); return tops.some(t => (t[0] * x + t[1] * (y - 0.115) + t[2] * z) / r > 0.93) ? '#2a2f3a' : '#fffdf6' }, [0, 0.115, 0]).done()
-}
-export function branch() {
-  const build = new Build(0.08), bark = '#7a5a45'
-  build.bar(bark, [-0.62, 0.05, 0.05], [0.05, 0.075, -0.04], 0.055, 0.045, 6).bar(bark, [0.05, 0.075, -0.04], [0.66, 0.12, 0.09], 0.045, 0.018, 6).bar(bark, [-0.12, 0.07, -0.02], [0.22, 0.24, -0.34], 0.026, 0.009).bar(bark, [0.2, 0.08, 0], [0.42, 0.28, 0.24], 0.022, 0.008).bar(bark, [-0.36, 0.06, 0.02], [-0.3, 0.2, 0.3], 0.02, 0.008)
-  return build.done()
-}
-
 /** Octagonal, with steps, and bunting between the columns. */
 export function bandstand() {
   const build = new Build(0.04), at = (i: number, r: number): [number, number] => [cos((i + 0.5) / 8 * TAU) * r, sin((i + 0.5) / 8 * TAU) * r], green = '#2f6f62', cream = '#fff3dc', red = '#d8432f'

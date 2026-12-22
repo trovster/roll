@@ -159,8 +159,8 @@ export class Effects {
     for (const t of this.tracks) t.mesh.material.uniforms.colour!.value.set(season === 'winter' ? '#7f97ad' : '#4d5b61')
   }
   clear() { this.dots.clear(); this.flakes.clear(); for (const t of [...this.tracks, this.rainbow]) t.clear(); this.wet = 0 }
-  /** How many to make this frame, at so many a second. */
-  private due(what: string, rate: number, dt: number) { const n = (this.owed[what] ?? 0) + rate * dt; this.owed[what] = n % 1; return floor(n) }
+  /** The numbers of the ones to make this frame, at so many a second. They keep counting up, so they can take turns between skates. */
+  private due(what: string, rate: number, dt: number) { const was = this.owed[what] ?? 0, now = this.owed[what] = was + rate * dt; return Array.from({ length: floor(now) - floor(was) }, (_, i) => floor(was) + i) }
 
   happen(h: Happening, skate: Skate, skater: Vector3) {
     const { x, y, z } = skater, { heading } = skate.where(), fx = sin(heading), fz = cos(heading), { dots, flakes, palette: p } = this, go = skate.speed
@@ -190,24 +190,24 @@ export class Effects {
     const { heading } = skate.where(), fx = sin(heading), fz = cos(heading), go = rolling ? skate.speed : 0, x = skater.x + fx * go * 1.6, z = skater.z + fz * go * 1.6
     const around = (reach: number) => { const t = random() * TAU, d = Math.sqrt(random()) * reach; return [x + cos(t) * d, z + sin(t) * d] as const }
     // What the trees let go of.
-    if (season === 'spring' || season === 'autumn') for (let n = this.due('fall', season === 'spring' ? 13 : 11, dt); n > 0; n--) {
+    if (season === 'spring' || season === 'autumn') for (const _ of this.due('fall', season === 'spring' ? 13 : 11, dt)) {
       const [px, pz] = around(13), ground = park.height(px, pz)
       if (park.trees.some(t => hypot(t.x - px, t.z - pz) < t.r + 3)) flakes.add(px, ground + between(2.2, 6), pz, between(-0.4, 0.4), -0.5, between(-0.4, 0.4), p.litter[floor(random() * p.litter.length)]!, season === 'spring' ? between(0.4, 0.65) : between(0.9, 1.5), 12, ground)
     }
-    if (season === 'summer') for (let n = this.due('pollen', 9, dt); n > 0; n--) { const [px, pz] = around(9); dots.add(px, park.height(px, pz) + between(0.3, 2.8), pz, between(-0.15, 0.25), between(-0.03, 0.1), between(-0.15, 0.25), '#fff3b8', { size: between(0.014, 0.028), life: between(2.5, 5), fall: 0, glow: true, alpha: 0.6 }) }
+    if (season === 'summer') for (const _ of this.due('pollen', 9, dt)) { const [px, pz] = around(9); dots.add(px, park.height(px, pz) + between(0.3, 2.8), pz, between(-0.15, 0.25), between(-0.03, 0.1), between(-0.15, 0.25), '#fff3b8', { size: between(0.014, 0.028), life: between(2.5, 5), fall: 0, glow: true, alpha: 0.6 }) }
     if (season === 'winter') {
-      for (let n = this.due('ice', 7, dt); n > 0; n--) { const [px, pz] = around(9); dots.add(px, park.height(px, pz) + between(0.3, 3), pz, between(-0.1, 0.1), -0.12, between(-0.1, 0.1), '#ffffff', { size: between(0.014, 0.026), life: between(2, 4), fall: 0, glow: true, alpha: 0.7 }) }
+      for (const _ of this.due('ice', 7, dt)) { const [px, pz] = around(9); dots.add(px, park.height(px, pz) + between(0.3, 3), pz, between(-0.1, 0.1), -0.12, between(-0.1, 0.1), '#ffffff', { size: between(0.014, 0.026), life: between(2, 4), fall: 0, glow: true, alpha: 0.7 }) }
       // Breath: a few puffs, then nothing while they breathe in.
-      if (this.time % 2.6 < 0.7) for (let n = this.due('breath', 22, dt); n > 0; n--) dots.add(mouth.x, mouth.y, mouth.z, fx * (go * 0.86 + 0.5) + between(-0.1, 0.1), between(0.02, 0.2), fz * (go * 0.86 + 0.5) + between(-0.1, 0.1), '#ffffff', { size: 0.05, grow: 0.3, life: 1.1, fall: -0.15, drag: 0.7, alpha: 0.2 })
+      if (this.time % 2.6 < 0.7) for (const _ of this.due('breath', 22, dt)) dots.add(mouth.x, mouth.y, mouth.z, fx * (go * 0.86 + 0.5) + between(-0.1, 0.1), between(0.02, 0.2), fz * (go * 0.86 + 0.5) + between(-0.1, 0.1), '#ffffff', { size: 0.05, grow: 0.3, life: 1.1, fall: -0.15, drag: 0.7, alpha: 0.2 })
     }
     if (season === 'summer') for (const spot of park.spots) if (SPOTS.summer[spot.under] === 'sprinkler' && hypot(spot.x - x, spot.z - z) < 26) {
       const h = this.view.head(spot), y = park.height(h.x, h.z), round = this.time * 1.5 + spot.x
-      for (let n = this.due(`jet${spot.x}`, 74, dt); n > 0; n--) { const t = round + (n % 3) * TAU / 3 + between(-0.06, 0.06), k = between(2.6, 4.7); dots.add(h.x, y + 0.25, h.z, cos(t) * k, between(3.6, 4.4), sin(t) * k, '#f0fbff', { size: between(0.03, 0.055), life: 1.05, floor: y, alpha: 0.75 }) }
+      for (const n of this.due(`jet${spot.x}`, 74, dt)) { const t = round + (n % 3) * TAU / 3 + between(-0.06, 0.06), k = between(2.6, 4.7); dots.add(h.x, y + 0.25, h.z, cos(t) * k, between(3.6, 4.4), sin(t) * k, '#f0fbff', { size: between(0.03, 0.055), life: 1.05, floor: y, alpha: 0.75 }) }
     }
     if (rolling && go > 0.5) {
       const grounded = skate.air === 0
-      if (gold > 0.3 && grounded) for (let n = this.due('spark', 26 * gold, dt); n > 0; n--) { const f = feet[n % 2]!; dots.add(f.x + between(-0.08, 0.08), skater.y + between(0.02, 0.12), f.z + between(-0.08, 0.08), fx * go * between(0.1, 0.4) + between(-0.4, 0.4), between(0.2, 1), fz * go * between(0.1, 0.4) + between(-0.4, 0.4), random() < 0.4 ? '#fff0b8' : '#ffbe4a', { size: between(0.03, 0.07), life: between(0.6, 1.5), fall: 0.35, drag: 1.2, glow: true }) }
-      if (this.trail === 'petals' && grounded) for (let n = this.due('petals', 15 * min(1, go / 4), dt); n > 0; n--) { const f = feet[n % 2]!; flakes.add(f.x, skater.y + between(0.03, 0.12), f.z, fx * go * 0.25 + between(-0.7, 0.7), between(0.4, 1.7), fz * go * 0.25 + between(-0.7, 0.7), ['#ffb7cf', '#ff8fb5', '#fff0f4', '#ffd3a8'][floor(random() * 4)]!, between(0.7, 1.1), between(3, 5), skater.y) }
+      if (gold > 0.3 && grounded) for (const n of this.due('spark', 26 * gold, dt)) { const f = feet[n % 2]!; dots.add(f.x + between(-0.08, 0.08), skater.y + between(0.02, 0.12), f.z + between(-0.08, 0.08), fx * go * between(0.1, 0.4) + between(-0.4, 0.4), between(0.2, 1), fz * go * between(0.1, 0.4) + between(-0.4, 0.4), random() < 0.4 ? '#fff0b8' : '#ffbe4a', { size: between(0.03, 0.07), life: between(0.6, 1.5), fall: 0.35, drag: 1.2, glow: true }) }
+      if (this.trail === 'petals' && grounded) for (const n of this.due('petals', 15 * min(1, go / 4), dt)) { const f = feet[n % 2]!; flakes.add(f.x, skater.y + between(0.03, 0.12), f.z, fx * go * 0.25 + between(-0.7, 0.7), between(0.4, 1.7), fz * go * 0.25 + between(-0.7, 0.7), ['#ffb7cf', '#ff8fb5', '#fff0f4', '#ffd3a8'][floor(random() * 4)]!, between(0.7, 1.1), between(3, 5), skater.y) }
       feet.forEach((f, i) => this.tracks[i]!.draw(f.x, skater.y + 0.014, f.z, grounded ? clamp(this.wet / 9, 0, 1) * 0.55 : 0))
       this.wet = max(0, this.wet - go * dt)
     }

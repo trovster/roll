@@ -130,11 +130,7 @@ export class Sound {
     if (h.kind === 'push') this.shush(1)
     else if (h.kind === 'hop' || h.kind === 'spin') { this.burst({ level: 0.45, long: 0.12, from: 1500, to: 800, q: 0.9 }); this.burst({ level: 0.16, long: h.kind === 'spin' ? 0.6 : 0.35, from: 350, to: 1100, q: 0.7, attack: 0.15, after: 0.04 }) }
     else if (h.kind === 'land') { this.tone(130, 62, 0.13, 0.32, { wet: 0.1 }); this.burst({ level: 0.6, long: 0.09, from: 1300, to: 700, q: 0.8 }); this.burst({ level: 0.35, long: 0.07, from: 2300, q: 1.6, after: 0.035 }) }
-    else if (h.kind === 'bump') {
-      this.tone(180, 90, 0.14, 0.3, { type: 'triangle', wet: 0.1 }); this.burst({ level: 0.4, long: 0.2, from: 1100, to: 500 }); this.rustle(5, 0.35, 0.2, 700, 2200)
-      // The laugh: a run of notes tumbling down, twice.
-      for (const [k, start] of [0.62, 1.22].entries()) [0, -2, -4, -7, -9].forEach((n, i) => this.tone(740 * 2 ** ((n - k * 2) / 12) * 1.03, 740 * 2 ** ((n - k * 2) / 12), 0.15, 0.085 - k * 0.02, { after: start + i * 0.085 + i * i * 0.004, type: 'triangle', wet: 0.5 }))
-    } else if (h.kind === 'golden') [0, 4, 7, 11, 14].forEach((n, i) => this.tone(587 * 2 ** (n / 12), 587 * 2 ** (n / 12), 1.6, 0.05, { after: i * 0.1, wet: 0.9 }))
+    else if (h.kind === 'golden') [0, 4, 7, 11, 14].forEach((n, i) => this.tone(587 * 2 ** (n / 12), 587 * 2 ** (n / 12), 1.6, 0.05, { after: i * 0.1, wet: 0.9 }))
     else if (h.kind === 'spot') {
       if (h.what === 'puddle') { this.burst({ level: 0.75 * go, long: 0.5, from: 2600, to: 700, q: 0.6, attack: 0.02, wet: 0.2 }); for (let i = 0; i < 12; i++) this.tone(between(700, 1900), between(1500, 3000), 0.05, between(0.015, 0.05), { after: between(0.05, 0.6), pan: between(-0.6, 0.6) }) }
       else if (h.what === 'leaves') { this.burst({ level: 0.7 * go, long: 0.7, from: 2300, to: 1200, q: 0.5, attack: 0.04 }); this.rustle(44, 0.9, 0.5) }

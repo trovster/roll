@@ -83,7 +83,7 @@ try {
     game.renderer.setAnimationLoop(null); game.ratio = 2; game.resize() // Twice the pixels, for smooth edges.
     Object.assign(game.choice, { body: 'woman', skates: 'quad', skin: '#c4845b', hair: '#4a2d20', helmet: '#19c4b7', main: '#ff4f9a', second: '#19c4b7', boots: '#fbf4e6', wheels: '#ffc83d' })
     game.dress()
-    for (let i = 0; i < 176; i++) { game.skate.idle = 0; game.frame(game.last + 1000 / 60) }
+    for (let i = 0; i < 176; i++) { game.skate.idle = 0; if (i === 152) game.happen({ kind: 'spot', what: 'leaves', spot: game.skate.park.spots[0] }); game.frame(game.last + 1000 / 60) }
     const V = game.camera.position.constructor, { x, y, z } = game.at, a = game.skate.where().heading + 0.55
     game.behind = () => ({ eye: new V(x + Math.sin(a) * 3.35, y + 0.5, z + Math.cos(a) * 3.35), at: new V(x, y + 1.02, z), fov: 36, roll: 0, dx: 300, dy: -14 })
     game.moving = 1; game.draw(0)

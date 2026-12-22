@@ -26,8 +26,6 @@ export interface Lane {
 export interface Tree { x: number; z: number; /** Radius of the crown, and the height of its middle. */ r: number; h: number; evergreen: boolean; look: number }
 /** Somewhere a season puts something: a puddle, a sprinkler, a leaf pile, frost. */
 export interface Spot { x: number; z: number; path: number; heading: number; across: number; under: 'trees' | 'lawn' }
-export type BumpKind = 'planter' | 'football' | 'branch'
-export interface Bump { x: number; z: number; r: number; path: number; heading: number; across: number; kind: BumpKind }
 export interface Where { x: number; z: number; heading: number }
 
 /** Spaces points evenly along a line, keeping both ends. */
@@ -68,7 +66,6 @@ export class Park {
   readonly trees: Tree[] = []
   readonly bushes: Tree[] = []
   readonly spots: Spot[] = []
-  readonly bumps: Bump[] = []
   /** The corner of the map, and its size in cells. */
   readonly x: number
   readonly z: number
@@ -199,20 +196,16 @@ export class Park {
   }
 
   private scatter() {
-    const random = mulberry32(this.data.seed + 77), kinds: BumpKind[] = ['planter', 'football', 'branch']
+    const random = mulberry32(this.data.seed + 77)
     for (let i = 0; i < this.paths; i++) {
       const lane = this.lanes[i * 2]!, put = (s: number, across: number) => { const { x, z, heading } = this.at(lane, s); return { x: x - cos(heading) * across, z: z + sin(heading) * across, path: i, heading, across } }
       const every = lane.grows === 'open' ? 34 : 27, n = max(1, round((lane.length - 16) / every))
-      // Bumps go between the spots, so you never have to choose between a puddle and a wobble.
       for (let k = 0; k < n; k++) {
         const s = 8 + (k + 0.5 + (random() - 0.5) * 0.4) * (lane.length - 16) / n
         const at = put(s, (random() - 0.5) * 2.6)
         // Nothing grows on a bridge.
         if (this.shore(at.x, at.z) > 3) this.spots.push({ ...at, under: lane.grows === 'open' ? 'lawn' : 'trees' })
       }
-      const kind = kinds[floor(random() * 3)]!, side = random() < 0.5 ? -1 : 1
-      const s = n > 1 ? 8 + (1 + floor(random() * (n - 1))) * (lane.length - 16) / n : lane.length * (random() < 0.5 ? 0.2 : 0.8)
-      this.bumps.push({ ...put(s, side * (1.25 + random() * 0.45)), r: kind === 'planter' ? 0.45 : kind === 'branch' ? 0.4 : 0.16, kind })
     }
   }
 }

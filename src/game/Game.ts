@@ -130,7 +130,11 @@ export class Game {
     })
     this.dress(); this.travel(false)
 
-    const { signal } = this.controller, on = (id: string, act: () => void) => byId(id).addEventListener('click', () => { this.wake(); act() }, { signal })
+    const { signal } = this.controller, on = (id: string, act: () => void) => byId(id).addEventListener('click', e => {
+      // After a click, let go of the button, so that Space hops again.
+      if (e.detail) byId(id).blur()
+      this.wake(); act()
+    }, { signal })
     root.querySelector('form')!.addEventListener('submit', e => { e.preventDefault(); this.wake(); this.laceUp() }, { signal })
     on('mute', () => this.mute()); on('pause', () => this.pause()); on('resume', () => this.pause()); on('change', () => this.undress()); on('photo', () => this.photo()); on('done', () => this.photo()); on('save', () => this.save())
     this.input = new Input(canvas, {
@@ -187,7 +191,7 @@ export class Game {
   /** Turns the skater so that the sun is on their face and nothing stands between them and the camera. */
   private face() {
     const { park, light } = this.skate, { x, z } = this.skate.where(), sun = sunOf(light.season), to = Math.atan2(sun.x, sun.z)
-    const things = [...park.trees.map(t => ({ ...t, r: t.evergreen ? t.r : 0.5 })), ...park.bushes, ...park.bumps, ...this.view!.stands]
+    const things = [...park.trees.map(t => ({ ...t, r: t.evergreen ? t.r : 0.5 })), ...park.bushes, ...this.view!.stands]
     // How much room there is beside a line from the skater to the camera.
     const room = (a: number) => { let gap = 1.3; for (const t of things) { const dx = t.x - x, dz = t.z - z, on = clamp(dx * Math.sin(a) + dz * Math.cos(a), 0, 9.5); gap = Math.min(gap, Math.hypot(dx - Math.sin(a) * on, dz - Math.cos(a) * on) - t.r) } return gap }
     const score = (off: number) => room(to + off) - 0.45 * Math.abs(Math.abs(off) - 0.55)
@@ -208,7 +212,7 @@ export class Game {
   /** Back to the wardrobe, wherever they are. */
   private undress() {
     this.keep(); this.wardrobe.refresh(this.kept)
-    Object.assign(this.skate, { speed: 0, drift: 0, air: 0, rise: 0, spin: 0, crouch: 0, bumped: 99, pushed: 99 })
+    Object.assign(this.skate, { speed: 0, drift: 0, air: 0, rise: 0, spin: 0, crouch: 0, brake: 0, pushed: 99 })
     this.yaw = this.skate.where().heading; this.turned = 0
     this.face(); this.cutTo(); this.enter('dressing')
   }
@@ -269,7 +273,7 @@ export class Game {
   private learn(what: string) { if (this.learnt.has(what)) return; this.learnt.add(what); this.hint() }
   /** One thing at a time, and only the first time. */
   private hint() {
-    const { coarse, learnt } = this, hint = byId('hint'), lines: [string, string, string][] = [['push', 'Tap to push off', 'Click to push off, or tap Space'], ['carve', 'Slide your thumb to carve', 'Drag to carve, or ← →'], ['crouch', 'Hold to crouch and coast', 'Hold to crouch and coast'], ['hop', 'Flick up to hop', 'Flick up to hop, or ↑']]
+    const { coarse, learnt } = this, hint = byId('hint'), lines: [string, string, string][] = [['push', 'Tap to push off', 'Press ↑ to push off, or click'], ['carve', 'Slide your thumb to carve', 'Press ← or → to carve, or drag'], ['crouch', 'Hold to crouch and coast', 'Hold C to crouch and coast'], ['hop', 'Flick up to hop', 'Press Space to hop']]
     const line = this.state === 'rolling' ? lines.find(([id]) => !learnt.has(id)) : undefined, text = line?.[coarse ? 1 : 2] ?? ''
     if (text && hint.textContent !== text) hint.textContent = text
     hint.classList.toggle('off', !text)
@@ -334,11 +338,10 @@ export class Game {
     this.root.classList.toggle('quiet', this.quiet > QUIET)
   }
   private happen(h: Happening) {
-    const { skate, view, effects } = this
+    const { skate, effects } = this
     effects.happen(h, skate, this.at)
     this.sound?.happen(h, skate)
     if (h.kind === 'land') this.doing.landed = 0
-    if (h.kind === 'bump') { const b = skate.park.bumps.reduce((a, b) => Math.hypot(a.x - this.at.x, a.z - this.at.z) < Math.hypot(b.x - this.at.x, b.z - this.at.z) ? a : b); view!.kick(b, skate.where().heading) }
   }
 
   private draw(dt: number) {
@@ -350,7 +353,7 @@ export class Game {
     const soon = skate.where(extra + 1.2, 0), bend = -wrap(soon.heading - here.heading) / 1.2 * skate.speed ** 2 / 9.81
     follow.bend += (bend - follow.bend) * ease(6, dt)
     Object.assign(doing, {
-      time: doing.time + dt, speed: rolling ? skate.speed : 0, stride: skate.stride, crouch: skate.crouch, air: skate.air, rise: skate.rise, spin: skate.spin, pushed: skate.pushed, bumped: skate.bumped, landed: doing.landed + dt,
+      time: doing.time + dt, speed: rolling ? skate.speed : 0, stride: skate.stride, crouch: skate.crouch, brake: skate.brake, air: skate.air, rise: skate.rise, spin: skate.spin, pushed: skate.pushed, landed: doing.landed + dt,
       lean: rolling ? clamp(skate.drift / 2.2 * 0.85 + follow.bend * 1.5, -1.15, 1.15) : 0, look: lerp(doing.look, rolling ? skate.way : 0, ease(3.2, dt)),
       still: lerp(doing.still, rolling ? 0 : 1, ease(rolling ? 3.5 : 5, dt)), striding: lerp(doing.striding, rolling ? skate.striding : 0, ease(8, dt)), lace: this.state === 'lacing' ? clamp(this.lacing / LACE, 0, 1) : 0,
     })
@@ -392,7 +395,7 @@ export class Game {
       skater.bones.Foot_L!.getWorldPosition(this.feet[0]!); skater.bones.Foot_R!.getWorldPosition(this.feet[1]!); skater.bones.Mouth!.getWorldPosition(this.mouth)
       view!.update(dt, camera, skate, this.at)
       this.effects.update(dt, skate, this.at, this.feet, this.mouth, camera, this.renderer.domElement.height, this.state === 'rolling')
-      this.sound?.update({ speed: this.state === 'rolling' ? skate.speed : 0, stride: skate.stride, striding: doing.striding, air: skate.air > 0, carve: Math.abs(skate.drift) / 2.2, slide: skate.slide > 0, glow: this.golden ? 1 : skate.glow, gold: this.gold, sun: skate.sun, deck: skate.park.shore(here.x, here.z) < 2 })
+      this.sound?.update({ speed: this.state === 'rolling' ? skate.speed : 0, stride: skate.stride, striding: doing.striding, air: skate.air > 0, carve: Math.max(Math.abs(skate.drift) / 2.2, skate.brake), slide: skate.slide > 0, glow: this.golden ? 1 : skate.glow, gold: this.gold, sun: skate.sun, deck: skate.park.shore(here.x, here.z) < 2 })
     } else view!.update(0, camera, skate, this.at)
     this.renderer.render(this.scene, camera)
     if (!this.shown) { this.shown = true; window.loaded(1); byId('splash').classList.add('gone') }

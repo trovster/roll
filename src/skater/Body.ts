@@ -52,7 +52,9 @@ export function joints(kit: Kit, id: BodyId) {
   const T = TALL
   kit.bone('Root', null, 0, 0, 0); kit.bone('Pelvis', 'Root', 0, T.pelvis, 0); kit.bone('Spine', 'Pelvis', 0, T.spine, 0); kit.bone('Chest', 'Spine', 0, T.chest, 0)
   kit.bone('Neck', 'Chest', 0, T.neck, -0.004); kit.bone('Head', 'Neck', 0, T.head, 0.002)
-  kit.bone('Eyes', 'Head', 0, 1.683, 0.088); kit.bone('Mouth', 'Head', 0, 1.615, 0.08); kit.bone('Hair', 'Head', 0, 1.665, -0.1); kit.bone('Tie', 'Chest', 0, 1.46, 0.09)
+  kit.bone('Eyes', 'Head', 0, 1.683, 0.088); kit.bone('Mouth', 'Head', 0, 1.615, 0.08); kit.bone('Hair', 'Head', 0, 1.665, -0.1); 
+  // A tie bends in three places. Each lies on the shirt.
+  for (const [name, parent, y] of [['Tie', 'Chest', 1.46], ['Tie2', 'Tie', 1.345], ['Tie3', 'Tie2', 1.23]] as const) kit.bone(name, parent, 0, y, figure(id).torso(0, y, 0.013)[2])
   for (const side of [1, -1] as const) {
     const s = sideOf(side), x = side * SHOULDER[id]
     kit.bone('Arm' + s, 'Chest', x, T.shoulder, 0); kit.bone('Elbow' + s, 'Arm' + s, x, T.elbow, 0); kit.bone('Hand' + s, 'Elbow' + s, x, T.wrist, 0)
@@ -113,12 +115,9 @@ export function head(kit: Kit, id: BodyId) {
     if (her) kit.line('eyes', 'Eyes', '#2a1b1c', [-0.3, 0.25, 1].map(t => { const p = front(s * (0.0315 + t * 0.0118), 1.6945 - 0.006 * t * t, 0.003); return [p[0] * wide, p[1], p[2]] }), 0.0015, { n: 5, steps: 6 })
     kit.line('hair', 'Head', 0.8, [-1, 0, 1].map(t => { const p = front(s * (0.0325 + t * 0.0135), 1.7095 + 0.0035 * (1 - t * t) - (her ? 0 : 0.0012) - 0.0015 * t, 0.0015); return [p[0] * wide, p[1], p[2]] }), her ? 0.0021 : 0.003, { n: 6, steps: 8 })
   }
-  // A small smile, and a laugh hidden inside it: the Mouth joint makes it bigger.
+  // A small smile.
   kit.line('plain', 'Head', '#8c3d3a', [-1, -0.6, 0, 0.6, 1].map(t => front(t * 0.0235, 1.6195 - 0.0062 * (1 - t * t), 0.0012)), 0.0017, { n: 6, steps: 14 })
   for (const s of [1, -1]) kit.ball('plain', 'Head', '#8c3d3a', front(s * 0.0242, 1.6202, 0.0008), [0.0021, 0.0021, 0.0016], turned(), 8)
-  kit.ball('plain', 'Mouth', '#6d2328', front(0, 1.6125, -0.002), [0.021, 0.0145, 0.0085], turned(14), 16)
-  kit.ball('plain', 'Mouth', '#fff8ee', front(0, 1.6205, 0.0015), [0.0155, 0.0042, 0.0062], turned(14), 12)
-  kit.ball('plain', 'Mouth', '#d9626a', front(0, 1.604, 0.0018), [0.011, 0.0042, 0.0058], turned(14), 12)
   // Hair shows below the helmet, so that's all there is of it.
   const back = (from: number, to: number, low: (a: number) => number, off: number) => kit.grid('hair', 'Head', (x, y) => 0.86 + 0.14 * sin(x * 420 + y * 60), 34, 7, (u, v) => { const a = lerp(from, to, u), end = Math.min(u, 1 - u) * 9, y = lerp(low(a), 1.765, v), p = face(a, y, off * clamp(end + 0.15, 0, 1) * smooth(-0.12, 0.35, v)); return [p[0] * wide, p[1], p[2]] })
   if (her) {

@@ -12,15 +12,16 @@ Sunshine fills the small sun in the corner and shade cools it. Fill it up and ev
 
 | | Touch | Mouse | Keyboard |
 | --- | --- | --- | --- |
+| Push off | Tap | Click | ↑ or W |
 | Carve | Slide your thumb left or right | Drag left or right | ← / → or A / D |
-| Push off | Tap | Click | Tap Space |
-| Crouch and coast | Hold | Hold | Hold Space, ↓ or S |
-| Hop | Flick up | Flick up | ↑ or W |
+| Slow down | Slide down and hold | Drag down and hold | ↓ or S |
+| Hop | Flick up | Flick up | Space |
+| Crouch and coast | Hold | Hold | Hold C |
 | Spin | Hop from a crouch | Hop from a crouch | Hop from a crouch |
-| Pause / take a photo | Buttons, top right | Buttons, top right | P or Escape / C |
+| Pause / take a photo | Buttons, top right | Buttons, top right | P or Escape / F |
 | Mute | Button, top right | Button, top right | M |
 
-The path steers for you, so carving only moves you from side to side. Where it divides, the side you're on is the way you'll go. You'll always go round a cone or a football if you leave it alone, and bumping into one only makes you wobble and laugh.
+The path steers for you, so carving only moves you from side to side. Where it divides, the side you're on is the way you'll go. Nothing is ever in the way, and the ducks and pigeons look after themselves.
 
 The further you skate, the more there is to choose from: two more parks, two more outfits, trails for your wheels, and wheels that light up. Distance in golden light counts twice.
 

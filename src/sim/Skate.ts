@@ -1,6 +1,6 @@
 import { clamp, lerp, smooth } from './Noise.ts'
 import { WIDTH } from './Park.ts'
-import type { Bump, Lane, Park, Spot, Where } from './Park.ts'
+import type { Lane, Park, Spot, Where } from './Park.ts'
 import type { Light, Season } from './Shade.ts'
 
 export const STEP = 1 / 60
@@ -12,6 +12,8 @@ const IDLE = 3.5
 export const SIDE = WIDTH / 2 - 0.55
 const CARVE = 2.2
 const GRAVITY = 9.81
+/** Metres per second lost each second while slowing down. */
+const BRAKE = 3.2
 /** Golden light starts when the glow is full, and lasts until it drops below this. */
 const OFF = 0.6
 /** Seconds without a touch before the skater drifts back to the middle. */
@@ -21,14 +23,14 @@ const LOOK = 3
 /** Metres that a patch of frost slides you. */
 const SLIDE = 8
 
-export interface Hands { /** -1 left to 1 right. */ carve: number; crouch: boolean }
+export interface Hands { /** -1 left to 1 right. */ carve: number; crouch: boolean; /** Slowing down. */ brake: boolean }
 export type SpotKind = 'puddle' | 'daffodils' | 'cool' | 'sprinkler' | 'leaves' | 'scatter' | 'frost' | 'frosted'
 /** What each season puts under the trees and on the lawns. */
 export const SPOTS: Record<Season, Record<Spot['under'], SpotKind>> = {
   spring: { trees: 'puddle', lawn: 'daffodils' }, summer: { trees: 'cool', lawn: 'sprinkler' },
   autumn: { trees: 'leaves', lawn: 'scatter' }, winter: { trees: 'frost', lawn: 'frosted' },
 }
-export type Happening = { kind: 'push' | 'hop' | 'spin' | 'land' | 'bump' | 'golden' | 'faded' } | { kind: 'spot'; spot: Spot; what: SpotKind }
+export type Happening = { kind: 'push' | 'hop' | 'spin' | 'land' | 'golden' | 'faded' } | { kind: 'spot'; spot: Spot; what: SpotKind }
 
 /** The skater: along the path by themselves, and across it by carving. */
 export class Skate {
@@ -43,6 +45,8 @@ export class Skate {
   drift = 0
   /** How deep in a crouch: 0 to 1. */
   crouch = 0
+  /** How hard they're slowing down: 0 to 1. */
+  brake = 0
   /** Height above the path, and turns made in this hop. */
   air = 0
   rise = 0
@@ -52,9 +56,8 @@ export class Skate {
   stride = 0
   /** How much of the movement is striding rather than coasting. */
   striding = 1
-  /** Seconds since a push, and since a bump. */
+  /** Seconds since a push. */
   pushed = 99
-  bumped = 99
   /** Metres of slide left. */
   slide = 0
   glow = 0.5
@@ -71,7 +74,6 @@ export class Skate {
   happened: Happening[] = []
   private idle = 99
   private hopping?: { from: number }
-  private hit?: Bump
   private touched?: Spot
 
   constructor(park: Park, light: Light, at?: { lane: number; s: number }) {
@@ -101,9 +103,9 @@ export class Skate {
 
   step(hands: Hands, dt = STEP) {
     this.time += dt
-    const steady = hands.carve === 0 && !hands.crouch
+    const steady = hands.carve === 0 && !hands.crouch && !hands.brake
     this.idle = steady ? this.idle + dt : 0
-    this.pushed += dt; this.bumped += dt
+    this.pushed += dt
 
     // Up and down.
     const grounded = this.air === 0
@@ -119,22 +121,24 @@ export class Skate {
       if (this.air <= 0) { this.air = this.rise = this.spin = 0; this.spinning = false; this.happened.push({ kind: 'land' }) }
     }
     this.crouch += ((hands.crouch && this.air === 0 ? 1 : 0) - this.crouch) * (1 - Math.exp(-dt * 9))
+    this.brake += ((hands.brake && this.air === 0 ? 1 : 0) - this.brake) * (1 - Math.exp(-dt * 7))
 
     // Along. Crouching coasts; otherwise they stride to keep up a cruise, and ease back to it from anything faster.
     const low = this.crouch > 0.5, coasting = (low && this.speed > IDLE) || this.air > 0 || this.slide > 0
     const slope = this.air > 0 ? 0 : this.downhill()
     if (this.slide > 0) this.speed += slope * 0.5 * dt
+    else if (this.air === 0 && hands.brake) this.speed -= BRAKE * dt
     else if (coasting) this.speed += (slope - 0.08) * dt
     else this.speed += ((CRUISE - this.speed) * (this.speed < CRUISE ? 0.9 : 0.16) + slope * 0.45) * dt
     this.speed = clamp(this.speed, 0, TOP + 0.4)
     // They stop pushing when it's already quick, while carving hard, and in the air.
-    const effort = coasting || low ? 0 : smooth(0.95, 0.35, Math.abs(this.drift) / CARVE) * (this.pushed < 0.9 ? 1 : smooth(TOP, CRUISE + 0.4, this.speed) * (0.55 + 0.45 * smooth(-0.35, 0.35, Math.sin(this.time * 0.43)) || 1))
+    const effort = coasting || low || hands.brake ? 0 : smooth(0.95, 0.35, Math.abs(this.drift) / CARVE) * (this.pushed < 0.9 ? 1 : smooth(TOP, CRUISE + 0.4, this.speed) * (0.55 + 0.45 * smooth(-0.35, 0.35, Math.sin(this.time * 0.43)) || 1))
     this.striding += (effort - this.striding) * (1 - Math.exp(-dt * 5))
     if (this.air === 0) this.stride += dt * lerp(0.42, 0.62, smooth(2, TOP, this.speed)) * lerp(0.35, 1, this.striding)
 
-    // Across. Letting go drifts back to a lazy weave down the middle, round anything in the way.
+    // Across. Letting go drifts back to a lazy weave down the middle.
     let want = hands.carve * CARVE
-    if (this.idle > HANDS_OFF) want = clamp((this.home() - this.across) * 1.1, -0.75, 0.75)
+    if (this.idle > HANDS_OFF) want = this.lane.path < 0 ? 0 : clamp((0.65 * Math.sin(this.time * 0.55) - this.across) * 1.1, -0.75, 0.75)
     const room = want > 0 ? SIDE - this.across : this.across + SIDE
     want *= smooth(0, 0.75, room)
     const grip = (this.slide > 0 ? 3.2 : 6.5) * (this.air > 0 ? 0.15 : 1)
@@ -148,16 +152,6 @@ export class Skate {
   /** Half the length of this hop, in seconds. */
   private get flight() { return Math.sqrt(2 * (this.spinning ? 0.55 : 0.35) / GRAVITY) }
 
-  /** Where to drift to with no hands: weaving, and clear of any bump ahead. */
-  private home() {
-    const weave = 0.65 * Math.sin(this.time * 0.55), { path, length } = this.lane
-    if (path < 0) return this.across
-    for (const b of this.park.bumps) if (b.path === path) {
-      const ahead = this.along(b), side = this.side(b)
-      if (ahead > this.s - 1 && ahead < this.s + 13 && ahead < length) { const gap = b.r + 1; return Math.abs(weave - side) < gap ? side + (side > 0 ? -gap : gap) : weave }
-    }
-    return weave
-  }
   /** Everything beside a path is measured one way along it. These turn that round if you're going the other way. */
   private get back() { return this.lane.id % 2 === 1 }
   private along(p: { x: number; z: number; path: number } & { s?: number }) {
@@ -193,15 +187,6 @@ export class Skate {
   private touch() {
     const { path } = this.lane
     if (path < 0) return
-    if (this.air < 0.2) for (const b of this.park.bumps) if (b.path === path && b !== this.hit) {
-      const ahead = this.along(b) - this.s, off = this.across - this.side(b)
-      if (Math.abs(ahead) < b.r + 0.25 && Math.abs(off) < b.r + 0.28) {
-        this.hit = b; this.bumped = 0; this.speed *= 0.65
-        this.drift = (off < 0 ? -1 : 1) * 1.6
-        this.happened.push({ kind: 'bump' })
-      }
-    }
-    if (this.hit && (this.hit.path !== path || Math.abs(this.along(this.hit) - this.s) > 3)) this.hit = undefined
     if (this.air === 0) for (const spot of this.park.spots) if (spot.path === path && spot !== this.touched) {
       const what = SPOTS[this.light.season][spot.under], wide = what === 'sprinkler' ? 9 : what === 'frost' ? 1.5 : 1.15
       if (Math.abs(this.along(spot) - this.s) < 0.7 && Math.abs(this.across - this.side(spot)) < wide) {

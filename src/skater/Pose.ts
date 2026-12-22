@@ -7,7 +7,7 @@ import type { SkateId } from './Skates.ts'
 
 const { PI, abs, acos, cos, exp, max, min, sin, sqrt } = Math, TAU = PI * 2, D = PI / 180
 
-/** What the skater is doing. Everything can happen at once: a stride that turns into a lean that turns into a wobble. */
+/** What the skater is doing. Everything can happen at once: a stride that turns into a lean that turns into a hop. */
 export interface Doing {
   time: number
   /** Metres per second. */
@@ -18,13 +18,14 @@ export interface Doing {
   /** -1 left to 1 right. */
   lean: number
   crouch: number
+  /** Slowing down: 0 to 1. */
+  brake: number
   /** Height off the ground, metres per second upwards, and turns made in the air. */
   air: number
   rise: number
   spin: number
-  /** Seconds since a push, a bump and a landing. */
+  /** Seconds since a push and a landing. */
   pushed: number
-  bumped: number
   landed: number
   /** Which way they're looking: -1 left to 1 right. */
   look: number
@@ -32,7 +33,7 @@ export interface Doing {
   still: number
   lace: number
 }
-export const STILL: Doing = { time: 0, speed: 0, stride: 0, striding: 0, lean: 0, crouch: 0, air: 0, rise: 0, spin: 0, pushed: 99, bumped: 99, landed: 99, look: 0, still: 1, lace: 0 }
+export const STILL: Doing = { time: 0, speed: 0, stride: 0, striding: 0, lean: 0, crouch: 0, brake: 0, air: 0, rise: 0, spin: 0, pushed: 99, landed: 99, look: 0, still: 1, lace: 0 }
 
 /** Angles in degrees, distances in metres. Feet are placed on the ground; the legs bend to reach them. */
 interface Foot { /** Out to the side, up, and forward. */ out: number; up: number; on: number; /** Toes out, over on the inside edge, toes down. */ turn: number; edge: number; tip: number }
@@ -80,7 +81,7 @@ function step(p: number): Foot {
 }
 
 function striding(d: Doing): Frame {
-  const p = d.stride, a = (p - 0.21) * TAU, sway = cos(a), beat = cos(a * 2), hard = smooth(1.1, 0, d.pushed)
+  const p = d.stride, a = (p - 0.21) * TAU, sway = cos(a), beat = cos(a * 2), hard = smooth(1.1, 0, d.pushed) * smooth(7.3, 5.8, d.speed) // Flat out, there's no more to give.
   const L = step(p), R = step(p + 0.5), big = 1 + 0.12 * hard
   for (const f of [L, R]) { f.out *= big; f.on *= big }
   // The left leg takes the weight when sway is 1, and the right arm comes forward as the left leg pushes.
@@ -105,6 +106,11 @@ const crouching = (d: Doing): Frame => {
     L: foot(0.115, 0, 0.07, 3), R: foot(0.115, 0, -0.02, 3), l: arm(27 + s, 13, 52, 20), r: arm(27 - s, 13, 52, 20),
   }
 }
+/** Toes in and weight back, to slow down. */
+const braking = (d: Doing): Frame => ({
+  x: 0, y: 0.855, z: -0.1, hipPitch: 15, hipTurn: 0, hipTip: 0, pitch: 9 + sin(d.time * 1.7), turn: 0, tip: 0, headPitch: 3, headTurn: 0, headTip: 0,
+  L: foot(0.2, 0, 0.07, -15, 8), R: foot(0.2, 0, 0, -15, 8), l: arm(26, 27, 36, 8), r: arm(26, 27, 36, 8),
+})
 /** Knees up, arms out. */
 const flying = (d: Doing): Frame => {
   const up = clamp(d.rise / 3, -1, 1), tuck = d.spin > 0 ? 1 : 0
@@ -155,7 +161,7 @@ export class Pose {
   private toe: number
   private heel: number
   private hair = { back: new Sway(), side: new Sway() }
-  private tie = { up: new Sway(), side: new Sway() }
+  private tie = { up: new Sway(), side: new Sway(), turns: [new Quaternion(), new Quaternion(), new Quaternion()] }
   private world: Record<string, Quaternion> = {}
   private blink = 0
   private last?: { lean: number; height: number }
@@ -172,10 +178,11 @@ export class Pose {
   }
 
   update(d: Doing, dt: number) {
-    const f = coasting(d), wobble = exp(-d.bumped * 1.9) * smooth(0, 0.08, d.bumped), laugh = smooth(0.35, 0.8, d.bumped) * smooth(2.7, 1.9, d.bumped)
+    const f = coasting(d)
     const flight = smooth(0, 0.07, d.air), soft = exp(-d.landed * 7) * (1 - flight), lean = clamp(d.lean, -1.15, 1.15), tilt = lean * 21 * smooth(0, 4, d.speed)
     blend(f, striding(d), d.striding * (1 - smooth(0.35, 0.9, abs(lean)) * 0.75))
     blend(f, standing(d), d.still)
+    blend(f, braking(d), d.brake * smooth(0, 1.2, d.speed))
     blend(f, crouching(d), d.crouch)
     blend(f, flying(d), flight)
     const down = smooth(0, 0.24, d.lace) * smooth(1, 0.8, d.lace)
@@ -190,19 +197,11 @@ export class Pose {
     for (const [side, k] of [[f.L, 1], [f.R, -1]] as const) { side.on += k * lean * -0.075; side.edge += k * tilt * 0.92; side.out += 0.022 * abs(lean) }
     f.l.out += max(0, lean) * 22 + max(0, -lean) * 6; f.r.out += max(0, -lean) * 22 + max(0, lean) * 6
     f.headTurn -= d.look * 34; f.turn -= d.look * 5
-    // A bump: arms like windmills, knees all over the place, and then it's funny.
-    if (wobble > 0.01) {
-      const w = d.bumped * 13
-      f.l.swing += wobble * 95 * sin(w); f.r.swing += wobble * 95 * sin(w + 2.3); f.l.out += wobble * 62; f.r.out += wobble * 62; f.l.bend -= wobble * 24; f.r.bend -= wobble * 24
-      f.tip += wobble * 13 * sin(w * 0.9); f.pitch += wobble * 15 * sin(w * 0.7 + 1); f.x += wobble * 0.05 * sin(w * 0.8); f.y -= wobble * 0.05
-      f.L.turn += wobble * 15 * sin(w * 1.2); f.R.turn += wobble * 15 * sin(w * 1.2 + 2); f.L.on += wobble * 0.09 * sin(w * 1.1); f.R.on -= wobble * 0.09 * sin(w * 1.1)
-    }
-    if (laugh > 0) { const ha = abs(sin(d.bumped * 11)); f.pitch += laugh * (4 - 5 * ha); f.headPitch -= laugh * (15 - 5 * ha); f.headTip += laugh * 5 * sin(d.bumped * 3); f.l.swing += laugh * 14; f.l.bend += laugh * 34; f.l.across += laugh * 24 }
 
     this.trunk(f)
     this.leg(f, f.L, 1); this.leg(f, f.R, -1)
     this.arm(f.l, 1); this.arm(f.r, -1)
-    this.face(d, laugh, dt)
+    this.face(d, dt)
     this.trail(d, lean, f, dt)
     this.bones.Root!.rotation.y = -d.spin * TAU
   }
@@ -262,10 +261,9 @@ export class Pose {
     this.turn('Hand' + s, 'Elbow' + s, L.multiply(q.setFromAxisAngle(X, -7 * D)))
   }
 
-  private face(d: Doing, laugh: number, dt: number) {
+  private face(d: Doing, dt: number) {
     this.blink = this.blink <= 0 ? 2.2 + 3.2 * abs(sin(d.time * 7.3)) : this.blink - dt
-    this.bones.Eyes!.scale.y = min(smooth(0.09, 0.05, abs(this.blink - 0.08)) > 0.5 ? 0.12 : 1, lerp(1, 0.16, laugh))
-    this.bones.Mouth!.scale.setScalar(max(0.02, laugh * (0.75 + 0.25 * abs(sin(d.bumped * 11)))))
+    this.bones.Eyes!.scale.y = abs(this.blink - 0.08) < 0.07 ? 0.12 : 1
   }
 
   private trail(d: Doing, lean: number, f: Frame, dt: number) {
@@ -276,11 +274,17 @@ export class Pose {
       const h = min(left, 1 / 120)
       this.hair.back.step(clamp(f.headPitch * -0.9 + 22 * wind - bob * 20 + 3 * sin(d.time * 6.1) * wind, -30, 70), h)
       this.hair.side.step(clamp(-sideways * 5 - lean * 10 + 5 * sin(d.time * 3.7) * wind, -45, 45), h)
-      this.tie.up.step(clamp(-leaning + 158 * smooth(2.5, 5.5, d.speed) + 8 * sin(d.time * 9) * wind - bob * 30, -80, 170), h, 40, 6)
-      this.tie.side.step(clamp(lean * 12 + 26 * smooth(2.5, 5.5, d.speed) + 6 * sin(d.time * 7) * wind, -40, 40), h, 40, 6)
+      this.tie.up.step(clamp(leaning * (0.45 - 0.2 * wind) - bob * 25, 4, 60), h, 40, 6)
+      this.tie.side.step(clamp(lean * 14 + 24 * wind * sin(d.time * 0.6 + 1), -34, 34), h, 40, 6)
     }
     // Positive blows the ponytail out behind.
     this.bones.Hair!.quaternion.setFromAxisAngle(Z, this.hair.side.at * D).multiply(q.setFromAxisAngle(X, this.hair.back.at * D))
-    this.bones.Tie!.quaternion.setFromAxisAngle(Z, this.tie.side.at * D).multiply(q.setFromAxisAngle(X, -max(-4, this.tie.up.at) * D))
+    // The wind runs down the tie in waves. It only ever lifts off the shirt, so it can't go through it.
+    const { up, side, turns } = this.tie, gust = 0.12 + 0.88 * wind, beat = d.time * 9
+    for (const [i, name] of ['Tie', 'Tie2', 'Tie3'].entries()) {
+      const across = side.at * (0.6 + 0.35 * i) + gust * 8 * i * sin(beat * 0.7 - i), off = max(4, up.at) + abs(across) * 0.2 + gust * (7 + 15 * i) * (0.5 + 0.5 * sin(beat - i * 1.4))
+      turns[i]!.setFromAxisAngle(Z, across * D).multiply(q.setFromAxisAngle(X, -off * D))
+      this.bones[name]!.quaternion.copy(turns[i]!); if (i) this.bones[name]!.quaternion.premultiply(q.copy(turns[i - 1]!).invert())
+    }
   }
 }
