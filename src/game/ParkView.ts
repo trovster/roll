@@ -2,7 +2,7 @@ import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Insta
 import type { Camera, Material } from 'three'
 import { clamp, hash, lerp, mulberry32, noise, smooth } from '../sim/Noise.ts'
 import { WIDTH } from '../sim/Park.ts'
-import type { Park, Spot } from '../sim/Park.ts'
+import type { Park, Spot, Where } from '../sim/Park.ts'
 import type { Light } from '../sim/Shade.ts'
 import { SPOTS } from '../sim/Skate.ts'
 import type { Skate, SpotKind } from '../sim/Skate.ts'
@@ -165,24 +165,18 @@ float specks(vec2 p, float size, float much, float blur) { vec2 c = floor(p / si
 
   // Benches, lamps, signs and landmarks
 
-  /** Beside a path: `across` metres to the right of its middle. */
-  private beside(path: number, s: number, across: number) {
-    const lane = this.park.lanes[path * 2]!, p = this.park.at(lane, s)
-    return { x: p.x - cos(p.heading) * across, z: p.z + sin(p.heading) * across, heading: p.heading, across }
-  }
   private furnish(solid: Material) {
-    const { park } = this, benches: Matrix4[] = [], lamps: Matrix4[] = [], start = park.data.start
-    const free = (x: number, z: number, gap: number) => park.clear(x, z) > WIDTH / 2 + 0.4 && park.shore(x, z) > 1.2 && park.trees.every(t => hypot(t.x - x, t.z - z) > gap) && park.data.places.every(p => hypot(p.x - x, p.z - z) > 8.5)
-    const sit = (path: number, s: number, side: number) => { const p = this.beside(path, s, side * 3.42); if (free(p.x, p.z, 1.3)) benches.push(place(p.x, park.height(p.x, p.z), p.z, p.heading + side * PI / 2)) }
-    sit(start, 14.1, 1)
-    for (let i = 0; i < park.paths; i++) {
-      const { length } = park.lanes[i * 2]!
-      for (let s = 17, k = i; s < length - 8; s += 31, k++) { const p = this.beside(i, s, k % 2 ? 3.05 : -3.05); if (free(p.x, p.z, 0.8)) lamps.push(place(p.x, park.height(p.x, p.z), p.z, p.heading)) }
-      for (let s = i === start ? 52 : 26, k = i; s < length - 12; s += 43, k++) sit(i, s, k % 2 ? 1 : -1)
+    const { park } = this
+    const many = (shape: BufferGeometry, list: Where[], r: number) => {
+      const mesh = this.own(new InstancedMesh(shape, solid, max(1, list.length)))
+      list.forEach(({ x, z, heading }, i) => {
+        mesh.setMatrixAt(i, place(x, park.height(x, z), z, heading))
+        this.stands.push({ x, z, r })
+      })
+      mesh.count = list.length; mesh.frustumCulled = false
     }
-    const many = (shape: BufferGeometry, list: Matrix4[]) => { const mesh = this.own(new InstancedMesh(shape, solid, max(1, list.length))); list.forEach((t, i) => mesh.setMatrixAt(i, t)); mesh.count = list.length; mesh.frustumCulled = false }
-    many(Props.bench(), benches); many(Props.lamp(), lamps)
-    for (const [list, r] of [[benches, 1], [lamps, 0.3]] as const) for (const t of list) this.stands.push({ x: t.elements[12]!, z: t.elements[14]!, r })
+    many(Props.bench(), park.benches, 1)
+    many(Props.lamp(), park.lamps, 0.3)
     for (const name in park.data.nodes) {
       const [x, z] = park.data.nodes[name]!, ways = park.data.paths.flatMap(([a, b, via]) => [...(a === name ? [via[0]!] : []), ...(b === name ? [via.at(-1)!] : [])]).map(v => Math.atan2(v[1] - z, v[0] - x))
       const sign = this.own(new Mesh(Props.signpost(ways), solid)); sign.position.set(x, park.height(x, z), z)

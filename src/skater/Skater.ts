@@ -1,7 +1,10 @@
 import { BackSide, DoubleSide, Group, InstancedMesh, Matrix4, MeshStandardMaterial, SkinnedMesh, Vector3 } from 'three'
 import type { Bone, Material } from 'three'
-import { BODY_IDS, SCALE, figure, head, helmet, joints } from './Body.ts'
+import { BODY_IDS, SCALE, figure, joints } from './Body.ts'
 import type { BodyId } from './Body.ts'
+import { head } from './Head.ts'
+import { HELMETS, HELMET_IDS, helmet } from './Helmets.ts'
+import type { HelmetId } from './Helmets.ts'
 import { Kit, SLOTS } from './Kit.ts'
 import type { Slot } from './Kit.ts'
 import { OUTFITS, OUTFIT_IDS } from './Outfits.ts'
@@ -11,8 +14,8 @@ import type { Doing } from './Pose.ts'
 import { SKATES, SKATE_IDS, skates, wheel } from './Skates.ts'
 import type { SkateId } from './Skates.ts'
 
-export interface Look { body: BodyId; skates: SkateId; outfit: OutfitId; skin: string; hair: string; helmet: string; main: string; second: string; boots: string; wheels: string; /** Wheels that light up. */ lights: boolean }
-export { BODY_IDS, OUTFITS, OUTFIT_IDS, SKATES, SKATE_IDS }
+export interface Look { body: BodyId; skates: SkateId; outfit: OutfitId; skin: string; hair: string; helmetStyle: HelmetId; helmet: string; main: string; second: string; boots: string; wheels: string; /** Wheels that light up. */ lights: boolean }
+export { BODY_IDS, HELMETS, HELMET_IDS, OUTFITS, OUTFIT_IDS, SKATES, SKATE_IDS }
 
 const FINISH: Record<Slot, { roughness: number; metalness?: number }> = {
   skin: { roughness: 0.62 }, hair: { roughness: 0.58 }, helmet: { roughness: 0.27 }, main: { roughness: 0.78 }, second: { roughness: 0.78 }, boots: { roughness: 0.36 },
@@ -38,16 +41,20 @@ export class Skater {
   }
 
   wear(look: Look) {
-    const key = [look.body, look.outfit, look.skates].join()
+    const key = [look.body, look.outfit, look.skates, look.helmetStyle].join()
     if (key !== this.built) { this.build(look); this.built = key }
     this.look = look
     for (const slot of ['skin', 'hair', 'helmet', 'main', 'second', 'boots', 'wheels'] as const) this.materials[slot].color.set(look[slot])
     this.materials.wheels.emissive.set(look.lights ? look.wheels : '#000000')
     return this
   }
-  private build({ body, outfit, skates: kind }: Look) {
+  private build({ body, outfit, helmetStyle = 'urban', skates: kind }: Look) {
     const kit = new Kit(), f = figure(body)
-    joints(kit, body); head(kit, body); helmet(kit, body); OUTFITS[outfit].wear(kit, f, kind); skates(kit, body, kind)
+    joints(kit, body)
+    head(kit, body, helmetStyle)
+    helmet(kit, body, helmetStyle)
+    OUTFITS[outfit].wear(kit, f, kind)
+    skates(kit, body, kind, outfit === 'neon' && kind === 'quad')
     const { geometry, bones, skeleton } = kit.build()
     this.clear()
     const mesh = this.mesh = new SkinnedMesh(geometry, SLOTS.map(s => this.materials[s]) as Material[])
@@ -86,4 +93,4 @@ export class Skater {
   }
   dispose() { this.clear(); for (const m of Object.values(this.materials)) m.dispose() }
 }
-export type { BodyId, OutfitId, SkateId }
+export type { BodyId, HelmetId, OutfitId, SkateId }

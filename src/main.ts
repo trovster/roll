@@ -2,6 +2,7 @@ import './style.css'
 import { Game } from './game/Game.ts'
 import { PARK_IDS } from './sim/Parks.ts'
 import { SEASON_IDS } from './sim/Shade.ts'
+import { HELMET_IDS } from './skater/Helmets.ts'
 import { OUTFIT_IDS } from './skater/Outfits.ts'
 
 declare global {
@@ -26,12 +27,12 @@ if ((navigator as Navigator & { standalone?: boolean }).standalone) {
   addEventListener('load', fit)
 }
 
-// ?season=, ?park= and ?outfit= choose for you, ?at=pond|tunnel|woods|bandstand skips the wardrobe, ?glow=1 is always golden,
+// ?season=, ?park=, ?helmet= and ?outfit= choose for you, ?at=pond|tunnel|woods|bandstand skips the wardrobe, ?glow=1 is always golden,
 // ?touch shows the touch wording and ?stats the numbers.
 const params = new URLSearchParams(location.search), app = document.getElementById('app')!
 const pick = <T extends string>(key: string, from: readonly T[]) => from.find(id => id === params.get(key))
 try {
-  const game = new Game(app, { season: pick('season', SEASON_IDS), park: pick('park', PARK_IDS), outfit: pick('outfit', OUTFIT_IDS), at: params.get('at') ?? undefined, golden: params.get('glow') === '1', stats: params.has('stats') })
+  const game = new Game(app, { season: pick('season', SEASON_IDS), park: pick('park', PARK_IDS), outfit: pick('outfit', OUTFIT_IDS), helmetStyle: pick('helmet', HELMET_IDS), at: params.get('at') ?? undefined, golden: params.get('glow') === '1', stats: params.has('stats') })
   if (import.meta.env.DEV) Object.assign(window, { game })
   if (import.meta.hot) import.meta.hot.dispose(() => game.dispose())
 } catch (error) {

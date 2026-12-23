@@ -20,46 +20,167 @@ export const CUFF: Record<SkateId, number> = { inline: 0.262, quad: 0.232 }
 /** The shape of a boot's foot, along its length: half its width, and its height. */
 const FOOT = [[-0.097, 0.0008, 0.045], [-0.094, 0.014, 0.06], [-0.085, 0.032, 0.088], [-0.055, 0.041, 0.112], [-0.01, 0.041, 0.112], [0.035, 0.044, 0.092], [0.085, 0.049, 0.068], [0.13, 0.046, 0.054], [0.163, 0.032, 0.043], [0.174, 0.016, 0.033], [0.178, 0.0008, 0.02]] as const
 
-export function skates(kit: Kit, id: BodyId, kind: SkateId) {
+export function skates(kit: Kit, id: BodyId, kind: SkateId, covered = false) {
   const leg = figure(id).leg(1)
   for (const side of [1, -1] as const) {
-    const foot = 'Foot' + sideOf(side), x = side * HIP, quad = kind === 'quad', fat = quad ? 0 : 0.0045
-    const sole = (t: number, a: number, off = 0): V3 => { const z = lerp(-0.097, 0.178, t), [w, h] = between(FOOT, z); return [x + (w + fat + off) * pow(sin(a), 0.72), Math.max(0, h / 2 + (h / 2 + fat + off) * pow(cos(a), 0.8)), z + (z > 0 ? off + fat : -off - fat)] }
-    kit.grid('boots', foot, 1, 24, 22, (u, v) => sole(0.5 - Math.cos(v * Math.PI) / 2, u * TAU), { round: true, flip: true })
-    // The cuff follows the shin and the foot follows the ankle, so that the boot flexes instead of poking through a trouser leg.
-    const boot: Tie = (_, y) => [foot, 'Shin' + sideOf(side), smooth(0.09, 0.24, y)]
-    const cuff = CUFF[kind], shaft = (a: number, y: number, off = 0): V3 => { const [px, , pz] = leg(a, y, 0), grow = quad ? 0.0145 : 0.016; const lean = quad ? 0 : (y - 0.1) * 0.09; return [side * HIP + (px - HIP) * 1 + (grow + off) * sin(a), y, pz * 1.02 + lean + (grow + off) * cos(a) - 0.004] }
-    kit.wear('boots', boot, 1, shaft, 0.062, cuff - (quad ? 0 : 0.012), quad ? 0.001 : (_, a) => 0.001 + 0.004 * smooth(-0.2, -1, cos(a)), { nu: 26, tuck: 6 })
-    kit.wear('plain', boot, '#23272f', shaft, cuff - 0.02, cuff + 0.012, quad ? 0.0032 : -0.003, { nu: 26, nv: 3, tuck: 3 })
+    const foot = 'Foot' + sideOf(side),
+      x = side * HIP,
+      quad = kind === 'quad',
+      fat = quad ? 0 : 0.0045
+    // Last, toe bumper and layered sole all follow the same footprint.
+    const sole = (t: number, a: number, off = 0): V3 => {
+      const z = lerp(-0.097, 0.178, t),
+        [w, h] = between(FOOT, z)
+      const width = w * (1 + fat * 25) + off
+      return [x + width * pow(sin(a), 0.78), 0.004 + (h + fat) * (0.5 + 0.5 * pow(cos(a), 0.84)) + off * cos(a), z]
+    }
+    kit.grid('boots', foot, 1, 28, 30, (u, v) => sole(0.001 + 0.998 * (0.5 - 0.5 * cos(v * Math.PI)), u * TAU), { round: true, flip: true })
+    const outsole = (a: number, y: number, off = 0): V3 => {
+      const t = 0.5 + 0.5 * cos(a),
+        [w] = between(FOOT, lerp(-0.097, 0.178, t))
+      const across = Math.abs(sin(a)) < 1e-5 ? 0 : Math.sign(sin(a)) * (w * (1 + fat * 25) + 0.001)
+      return [x + across + off * sin(a), y, 0.04 + (0.1375 + off) * cos(a)]
+    }
+    kit.wear('plain', foot, quad ? '#543832' : '#212534', outsole, -0.009, 0.012, 0.004, { nu: 48, nv: 3, tuck: 7 })
+    kit.strip('plain', foot, quad ? '#e0a56a' : '#454d5c', outsole, 0, TAU, 0.001, 0.003, 0.005, 48, 1)
+    kit.grid(quad ? 'boots' : 'plain', foot, quad ? 0.86 : '#353b49', 24, 10, (u, v) => {
+      const a = (u - 0.5) * 5.5
+      return sole(lerp(0.84 - 0.05 * sin(a) ** 2, 1, v), a, 0.0035)
+    })
+    // Close the rounded toe and heel where the longitudinal sections meet.
+    for (const t of [0, 1]) {
+      const [, , z] = sole(t, 0)
+      const h = sole(t, 0)[1]
+      kit.ball(!quad ? 'plain' : 'boots', foot, !quad ? '#353b49' : 0.85, [x, h / 2, z], [t ? 0.01 : 0.007, h / 2 + 0.004, 0.003], turned(), 12)
+    }
+    // Padded tongue and cuff flex with the ankle. The collar turns in toward the sock.
+    const boot: Tie = (_, y) => [foot, 'Shin' + sideOf(side), smooth(0.083, 0.208, y)]
+    const cuff = CUFF[kind],
+      shaft = (a: number, y: number, off = 0): V3 => {
+        const [px, , pz] = leg(a, y)
+        const grow = (quad ? 0.012 : 0.016) + 0.005 * smooth(0.16, 0.08, y)
+        return [x + px - HIP + (grow + off) * sin(a), y, pz + (grow + off) * cos(a) - 0.006]
+      }
+    kit.wear('boots', boot, 1, shaft, 0.059, cuff - 0.012, 0.002, { nu: 28, tuck: 7 })
+    kit.wear('plain', boot, '#272932', shaft, cuff - 0.029, cuff + 0.008, 0.004, { nu: 32, nv: 5, tuck: 6 })
+    kit.wear('boots', boot, 0.81, shaft, cuff - 0.033, cuff - 0.021, 0.006, { nu: 32 })
+    kit.strip('plain', boot, quad ? '#70433a' : '#343947', shaft, -0.43, 0.43, 0.088, cuff - 0.082, 0.005, 12, 12)
+    // Pairs of eyelets either side of the tongue with crossing laces.
+    const lace = (i: number, s: number): V3 => {
+      if (i < 4) return sole(0.81 - 0.071 * i, 0.36 * s, 0.003)
+      return shaft(0.345 * s, 0.109 + (i - 4) * 0.022, 0.007)
+    }
+    for (let i = 0; i < (quad ? (covered ? 7 : 9) : 5); i++)
+      for (const s of [1, -1]) {
+        const a = lace(i, s),
+          b = lace(i + 1, -s)
+        kit.ball('metal', boot, '#ccced4', a, [0.0045, 0.0045, 0.0045], turned(), 8)
+        kit.line('plain', boot, quad ? '#fff9e9' : '#222632', [a, [x, (a[1] + b[1]) / 2 + 0.004, (a[2] + b[2]) / 2 + 0.003], b], 0.0026, {
+          n: 5,
+          steps: 5,
+        })
+      }
     if (quad) {
-      // Laces up the front, a stitched toe, a stacked heel, plates and trucks.
-      const up = (t: number): V3 => { if (t < 0.45) { const p = sole(lerp(0.78, 0.44, t / 0.45), 0, 0.003); return p } const y = lerp(0.1, cuff - 0.02, (t - 0.45) / 0.55), p = shaft(0, y, 0.005); return p }
-      for (let i = 0; i < 8; i++) for (const s of [1, -1]) { const a = up(i / 8), b = up((i + 0.9) / 8), w = 0.0155; kit.line('plain', boot, '#fff8ee', [[x + s * w, a[1] - 0.004, a[2] - 0.003], [x, (a[1] + b[1]) / 2 + 0.0015, (a[2] + b[2]) / 2 + 0.0022], [x - s * w, b[1] - 0.004, b[2] - 0.003]], 0.0026, { n: 5, steps: 6 }) }
-      const bow = up(0.99)
-      for (const s of [1, -1]) kit.line('plain', boot, '#fff8ee', [[x, bow[1], bow[2] + 0.004], [x + s * 0.024, bow[1] + 0.011, bow[2] + 0.012], [x + s * 0.034, bow[1] - 0.004, bow[2] + 0.012], [x, bow[1], bow[2] + 0.004]], 0.0024, { n: 5, steps: 12 })
-      kit.box('plain', foot, '#4a3428', [x, -0.004, 0.042], [0.088, 0.013, 0.262], 0.005)
+      // The bow sits just below the leg warmers on quads.
+      const bow = lace(covered ? 7 : 9, 0)
+      for (const s of [1, -1])
+        kit.line(
+          'plain',
+          boot,
+          '#fff8ee',
+          [
+            [x, bow[1], bow[2] + 0.004],
+            [x + s * 0.024, bow[1] + 0.011, bow[2] + 0.012],
+            [x + s * 0.034, bow[1] - 0.004, bow[2] + 0.012],
+            [x, bow[1], bow[2] + 0.004],
+          ],
+          0.0024,
+          { n: 5, steps: 12 },
+        )
       kit.box('plain', foot, '#4a3428', [x, -0.022, -0.056], [0.07, 0.03, 0.068], 0.006)
       kit.box('metal', foot, '#c8ced6', [x, -0.022, 0.03], [0.044, 0.01, 0.22], 0.003)
-      for (const z of [-0.074, 0.108]) { kit.rod('metal', foot, '#c8ced6', [x - 0.05, -0.065, z], [x + 0.05, -0.065, z], 0.0062); kit.box('metal', foot, '#aab2bd', [x, -0.045, z], [0.036, 0.034, 0.03], 0.006); kit.ball('wheels', foot, 0.92, [x, -0.036, z + (z > 0 ? -0.024 : 0.024)], [0.013, 0.013, 0.013], turned(), 10) }
+      for (const z of [-0.074, 0.108]) {
+        kit.rod('metal', foot, '#c8ced6', [x - 0.05, -0.065, z], [x + 0.05, -0.065, z], 0.0062)
+        kit.box('metal', foot, '#aab2bd', [x, -0.045, z], [0.036, 0.034, 0.03], 0.006)
+        kit.ball('wheels', foot, 0.92, [x, -0.036, z + (z > 0 ? -0.024 : 0.024)], [0.013, 0.013, 0.013], turned(), 10)
+      }
       kit.rod('metal', foot, '#aab2bd', [x, -0.016, 0.158], [x, -0.04, 0.174], 0.008)
       kit.ball('wheels', foot, 1, [x, -0.047, 0.178], [0.023, 0.018, 0.021], turned(-24), 14)
     } else {
-      // A moulded shell with a hinged cuff, a buckle, a strap over the instep, and a frame for four wheels in a row.
-      kit.strip('boots', boot, 0.8, shaft, -2.2, 2.2, 0.15, 0.012, 0.0055, 26)
-      for (const [y, tall] of [[0.212, 0.019], [0.118, 0.017]] as const) {
-        kit.strip('plain', boot, '#23272f', shaft, -1.7, 1.7, y, tall, y > 0.15 ? 0.009 : 0.014, 26)
-        kit.box('metal', boot, '#d5dae1', shaft(side * 1.05, y + tall / 2, y > 0.15 ? 0.0105 : 0.0155), [0.034, 0.02, 0.007], 0.002, turned(0, side * 58))
+      // Heel counter, two articulated side wings and the pivot bolts.
+      kit.strip('plain', boot, '#2c303a', shaft, 0.83, TAU - 0.83, 0.056, 0.063, 0.006, 30, 7)
+      kit.grid('plain', foot, '#2c303a', 22, 8, (u, v) => {
+        const a = lerp(0.91, TAU - 0.91, u)
+        return sole(0.012 + 0.32 * v, a, 0.0025)
+      })
+      kit.strip('boots', boot, 0.74, shaft, 2.42, TAU - 2.42, 0.08, 0.112, 0.01, 10, 10)
+      for (const s of [1, -1]) {
+        kit.grid(
+          'boots',
+          boot,
+          0.86,
+          12,
+          10,
+          (u, v) => {
+            const a = s * lerp(1.12, 2.86, u)
+            return shaft(a, lerp(0.105 + 0.039 * u, 0.22 + 0.012 * u, v), 0.009)
+          },
+          { flip: s < 0 },
+        )
+        for (const [r, o, color] of [
+          [0.019, 0.009, '#242733'],
+          [0.012, 0.014, '#cdd2d6'],
+          [0.005, 0.018, '#343746'],
+        ] as const) {
+          kit.rod('plain', boot, color, shaft(s * 1.58, 0.112, o - 0.005), shaft(s * 1.58, 0.112, o), r, r, 16)
+        }
+        kit.grid(
+          'plain',
+          foot,
+          '#323646',
+          16,
+          4,
+          (u, v) => {
+            const a = s * lerp(0.91, 2.4, v)
+            return sole(lerp(0.27, 0.865, u), a, 0.0028)
+          },
+          { flip: s > 0 },
+        )
+        kit.grid('boots', foot, 0.64, 14, 3, (u, v) => sole(lerp(0.29, 0.74, u), s * (1 + u * 0.7 + 0.36 * v), 0.004), { flip: s > 0 })
       }
-      const [px, py, pz] = sole(0.5, 0, 0.004)
-      kit.line('plain', foot, '#23272f', [[x - 0.047, 0.045, 0.036], [px - 0.028, py - 0.008, pz], [px, py, pz], [px + 0.028, py - 0.008, pz], [x + 0.047, 0.045, 0.036]], 0.0068, { n: 6, steps: 14 })
-      for (const s of [1, -1]) kit.ball('metal', boot, '#d5dae1', shaft(s * Math.PI / 2, 0.105, 0.006), [0.004, 0.011, 0.011], turned(), 10)
-      kit.box('plain', foot, '#2b3038', [x, -0.006, 0.035], [0.082, 0.014, 0.258], 0.006)
-      for (const s of [1, -1]) kit.grid('metal', foot, '#e3e7ec', 14, 3, (u, v) => { const t = u * 2 - 1, z = 0.018 + t * lerp(0.118, 0.137, v), arch = 0.011 * (1 - t * t) ** 2; return [x + s * lerp(0.03, 0.0165, v ** 0.6), lerp(-0.012, -0.07 + arch, v), z] }, { flip: s > 0 })
-      for (const z of SKATES.inline.wheels.map(w => w[2])) kit.rod('metal', foot, '#8f99a6', [x - 0.0195, -0.0665, z], [x + 0.0195, -0.0665, z], 0.0062, 0.0062, 8)
-      kit.box('metal', foot, '#c2c9d2', [x, -0.02, 0.018], [0.05, 0.018, 0.215], 0.004)
+      for (const upper of [true, false]) {
+        const height = (a: number) => (upper ? 0.185 + 0.006 * cos(a) : 0.118 + 0.018 * cos(a))
+        kit.wear('plain', boot, '#202430', (a, y, o = 0) => shaft(a, height(a) + y, o), 0, 0.029, 0.014, { nu: 36, nv: 3 })
+        kit.strip('boots', boot, 0.73, shaft, -1.85, 1.85, a => height(a) + 0.005, 0.019, 0.015, 30)
+        const at = shaft(side * 1.06, height(1.06) + 0.014, 0.019)
+        kit.box('plain', boot, '#1a1e29', at, [0.041, 0.032, 0.011], 0.004, turned(0, side * 60))
+        kit.box('metal', boot, '#dde2e5', shaft(side * 1.06, at[1], 0.026), [0.027, 0.02, 0.007], 0.003, turned(0, side * 60))
+      }
+      // Open alloy frame, with two trusses and a cap at each axle.
+      kit.box('metal', foot, '#89919f', [x, -0.018, 0.018], [0.054, 0.02, 0.238], 0.004)
+      for (const s of [1, -1]) {
+        const rail = x + s * 0.0175
+        for (const [i, [, y, z]] of SKATES.inline.wheels.entries()) {
+          for (const d of [-1, 1]) {
+            const out = (i === 0 && d === -1) || (i === 3 && d === 1)
+            kit.rod('metal', foot, '#c6ccd7', [rail, y, z], [rail, -0.019, z + d * (out ? 0 : 0.039)], 0.008, 0.009, 8)
+          }
+          kit.rod('plain', foot, '#282d39', [rail, y, z], [rail + s * 0.009, y, z], 0.012, 0.012, 14)
+          kit.rod('metal', foot, '#eff1f2', [rail + s * 0.009, y, z], [rail + s * 0.012, y, z], 0.007, 0.006, 10)
+          if (i > 0) kit.rod('metal', foot, '#adb7c6', [rail, y + 0.004, z], [rail, y + 0.004, z - 0.078], 0.005, 0.005, 8)
+        }
+      }
     }
     // A pull tab at the back, in the second colour.
-    kit.line('second', boot, 1, [shaft(Math.PI, cuff - 0.03, 0.003), shaft(Math.PI, cuff + 0.012, 0.011), shaft(Math.PI, cuff + 0.02, 0.002)], 0.0044, { n: 6, steps: 8 })
+    if (!covered)
+      kit.line(
+        'second',
+        boot,
+        1,
+        [shaft(Math.PI, cuff - 0.03, 0.003), shaft(Math.PI, cuff + 0.012, 0.011), shaft(Math.PI, cuff + 0.02, 0.002)],
+        0.0044,
+        { n: 6, steps: 8 },
+      )
   }
 }
 

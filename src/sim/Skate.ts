@@ -1,6 +1,6 @@
 import { clamp, lerp, smooth } from './Noise.ts'
 import { WIDTH } from './Park.ts'
-import type { Lane, Park, Spot, Where } from './Park.ts'
+import type { Bench, Lane, Park, Spot, Where } from './Park.ts'
 import type { Light, Season } from './Shade.ts'
 
 export const STEP = 1 / 60
@@ -14,6 +14,8 @@ const CARVE = 2.2
 const GRAVITY = 9.81
 /** Metres per second lost each second while slowing down. */
 const BRAKE = 3.2
+/** Distance from the centre of a bench to the skates once planted. */
+export const FOOTROOM = 0.5
 /** Golden light starts when the glow is full, and lasts until it drops below this. */
 const OFF = 0.6
 /** Seconds without a touch before the skater drifts back to the middle. */
@@ -47,6 +49,8 @@ export class Skate {
   crouch = 0
   /** How hard they're slowing down: 0 to 1. */
   brake = 0
+  /** 0 on the path, 1 sitting. Keep the place on the lane for the return trip. */
+  rest?: { bench: Bench; progress: number; leaving?: 'push' | 'hop' | 'roll' }
   /** Height above the path, and turns made in this hop. */
   air = 0
   rise = 0
@@ -84,6 +88,7 @@ export class Skate {
 
   push() {
     this.idle = 0
+    if (this.rest) { this.rest.leaving = 'push'; return }
     if (this.air > 0) return
     this.speed = Math.min(Math.max(TOP, this.speed), this.speed + 0.8)
     this.pushed = 0
@@ -91,6 +96,7 @@ export class Skate {
   }
   hop() {
     this.idle = 0
+    if (this.rest) { this.rest.leaving = 'hop'; return }
     if (this.air > 0 || this.hopping) return
     this.hopping = { from: this.crouch }
   }
@@ -106,6 +112,18 @@ export class Skate {
     const steady = hands.carve === 0 && !hands.crouch && !hands.brake
     this.idle = steady ? this.idle + dt : 0
     this.pushed += dt
+    if (this.rest) {
+      const rest = this.rest
+      if (!hands.brake && (Math.abs(hands.carve) > 0.2 || hands.crouch)) rest.leaving ??= 'roll'
+      rest.progress = clamp(rest.progress + dt * (rest.leaving ? -1 : 1 / 1.8), 0, 1)
+      if (rest.leaving && !rest.progress) {
+        this.rest = undefined
+        if (rest.leaving === 'push') this.push()
+        if (rest.leaving === 'hop') this.hop()
+      }
+      this.feel(dt)
+      return
+    }
 
     // Up and down.
     const grounded = this.air === 0
@@ -124,7 +142,7 @@ export class Skate {
     this.brake += ((hands.brake && this.air === 0 ? 1 : 0) - this.brake) * (1 - Math.exp(-dt * 7))
 
     // Along. Crouching coasts; otherwise they stride to keep up a cruise, and ease back to it from anything faster.
-    const low = this.crouch > 0.5, coasting = (low && this.speed > IDLE) || this.air > 0 || this.slide > 0
+    const moving = this.speed > 0, low = this.crouch > 0.5, coasting = (low && this.speed > IDLE) || this.air > 0 || this.slide > 0
     const slope = this.air > 0 ? 0 : this.downhill()
     if (this.slide > 0) this.speed += slope * 0.5 * dt
     else if (this.air === 0 && hands.brake) this.speed -= BRAKE * dt
@@ -147,6 +165,13 @@ export class Skate {
 
     this.travel(this.speed * dt)
     this.touch()
+    if (moving && hands.brake && !this.speed && !this.air && !this.slide) {
+      const bench = this.park.benches.find(b => b.path === this.lane.path && Math.abs(this.along(b) - this.s) <= 2 && Math.abs(this.side(b) - this.across) <= 2.9)
+      if (bench) {
+        this.rest = { bench, progress: 0 }
+        this.brake = this.drift = this.crouch = this.striding = 0
+      }
+    }
     this.feel(dt)
   }
   /** Half the length of this hop, in seconds. */
@@ -199,12 +224,24 @@ export class Skate {
   }
 
   private feel(dt: number) {
-    const { x, z } = this.where()
+    const { x, z } = this.position()
     this.slide = Math.max(0, this.slide - this.speed * dt)
     this.sun = this.light.at(x, z)
     this.glow = clamp(this.glow + dt * (this.sun * this.light.fill - (1 - this.sun) * this.light.cool), 0, 1)
     if (!this.golden && this.glow >= 1) { this.golden = true; this.happened.push({ kind: 'golden' }) }
     else if (this.golden && this.glow < OFF) { this.golden = false; this.happened.push({ kind: 'faded' }) }
+  }
+
+  /** Roll backwards to the bench and pivot to face the path before sitting. */
+  position(ahead = 0, across = this.across): Where {
+    const p = this.where(ahead, across)
+    if (!this.rest) return p
+    const { bench, progress } = this.rest, t = smooth(0.08, 0.68, progress), turn = bench.heading - p.heading
+    return {
+      x: lerp(p.x, bench.x + Math.sin(bench.heading) * FOOTROOM, t),
+      z: lerp(p.z, bench.z + Math.cos(bench.heading) * FOOTROOM, t),
+      heading: p.heading + Math.atan2(Math.sin(turn), Math.cos(turn)) * smooth(0, 0.55, progress),
+    }
   }
 
   /** Where they are, `ahead` metres further on. It carries on through a junction the way they'll go. */

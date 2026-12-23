@@ -1,5 +1,6 @@
 import { BoxGeometry, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Quaternion, Vector3 } from 'three'
 import { hash, lerp, mulberry32, noise } from '../sim/Noise.ts'
+import { SEAT } from '../sim/Park.ts'
 
 const { PI, abs, cos, hypot, max, min, sin } = Math, TAU = PI * 2
 export type V3 = readonly [number, number, number]
@@ -148,7 +149,7 @@ const WOOD = '#a8774d', IRON = '#2f4a47', STONE = '#cfc7b8'
 /** Faces +z. */
 export function bench() {
   const build = new Build(0.07)
-  for (let i = 0; i < 4; i++) build.box(WOOD, [0, 0.44 + (i === 0 ? -0.006 : 0), 0.19 - i * 0.115], [1.7, 0.032, 0.095])
+  for (let i = 0; i < 4; i++) build.box(WOOD, [0, SEAT - 0.016 - (i === 0 ? 0.006 : 0), 0.19 - i * 0.115], [1.7, 0.032, 0.095])
   for (let i = 0; i < 3; i++) build.box(WOOD, [0, 0.58 + i * 0.115, -0.235 - i * 0.03], [1.7, 0.09, 0.03], [-0.25, 0, 0])
   for (const x of [-0.72, 0.72]) build.bar(IRON, [x, 0, 0.21], [x, 0.43, 0.17], 0.02).bar(IRON, [x, 0, -0.27], [x, 0.43, -0.18], 0.02).bar(IRON, [x, 0.42, -0.2], [x, 0.87, -0.32], 0.018).bar(IRON, [x, 0.42, 0.2], [x, 0.41, -0.22], 0.018)
     .bar(IRON, [x, 0.62, 0.19], [x, 0.64, -0.24], 0.022).bar(IRON, [x, 0.43, 0.17], [x, 0.62, 0.19], 0.016)

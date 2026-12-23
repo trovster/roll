@@ -25,8 +25,15 @@ const rgb = (c: number | string | V3): V3 => typeof c === 'number' ? [c, c, c] :
 export function between(rows: readonly (readonly number[])[], y: number) {
   let j = 1
   while (j < rows.length - 1 && rows[j]![0]! < y) j++
-  const a = rows[j - 1]!, b = rows[j]!, t = clamp((y - a[0]!) / (b[0]! - a[0]!), 0, 1), u = t * t * (3 - 2 * t) * 0.35 + t * 0.65
-  return [1, 2, 3].map(i => lerp(a[i] ?? 0, b[i] ?? 0, u)) as V3
+  const a = rows[j - 1]!, b = rows[j]!, h = b[0] - a[0], t = clamp((y - a[0]) / h, 0, 1)
+  // Monotone cubic sections keep the silhouette smooth through the control rings.
+  const tangent = (m: number, n: number) => m * n <= 0 ? 0 : 2 * m * n / (m + n)
+  return [1, 2, 3].map(i => {
+    const prev = rows[j - 2], next = rows[j + 1], p = a[i] ?? 0, q = b[i] ?? 0, m = (q - p) / h
+    const start = prev ? tangent((p - (prev[i] ?? 0)) / (a[0] - prev[0]), m) : m
+    const end = next ? tangent(m, ((next[i] ?? 0) - q) / (next[0] - b[0])) : m
+    return lerp(p, q, t * t * (3 - 2 * t)) + h * t * (1 - t) * lerp(start, -end, t)
+  }) as V3
 }
 /** Cloth: a fine, uneven weave. */
 export const cloth: Shade = (x, y, z) => 0.965 + 0.03 * sin(143 * x + 59 * y + 67 * z) + 0.02 * cos(457 * y - 67 * z)
@@ -60,6 +67,19 @@ export class Kit {
   }
   line(slot: Slot, tie: Tie, shade: Shade, points: V3[], r: number, { n = 6, loop = false, steps = points.length * 2 } = {}) {
     this.add(slot, tie, shade, new TubeGeometry(new CatmullRomCurve3(points.map(p => new Vector3(...p)), loop), max(3, steps), r, n, loop))
+  }
+  /** A tapered sweep, with a radius at each control point. */
+  sweep(slot: Slot, tie: Tie, shade: Shade, path: [number, number, number, number][], n = 8, steps = path.length * 3) {
+    const curve = new CatmullRomCurve3(path.map(([x, y, z]) => new Vector3(x, y, z)))
+    const { normals, binormals } = curve.computeFrenetFrames(steps, false)
+    const rings = Array.from({ length: steps + 1 }, (_, i) => {
+      const v = i / steps, t = curve.getUtoTmapping(v, 0) * (path.length - 1), j = Math.min(Math.floor(t), path.length - 2)
+      return { point: curve.getPointAt(v), radius: lerp(path[j][3], path[j + 1][3], t - j) }
+    })
+    this.grid(slot, tie, shade, n, steps, (u, v) => {
+      const i = round(v * steps), { point, radius } = rings[i]
+      return point.clone().addScaledVector(normals[i], radius * cos(TAU * u)).addScaledVector(binormals[i], radius * sin(TAU * u)).toArray()
+    }, { round: true })
   }
   rod(slot: Slot, tie: Tie, shade: Shade, from: V3, to: V3, r: number, R = r, n = 12) {
     const a = new Vector3(...from), b = new Vector3(...to), way = b.clone().sub(a), l = way.length()

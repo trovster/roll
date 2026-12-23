@@ -41,7 +41,7 @@ float parkLight(vec3 p) {
 const LIT = ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= parkHere * mix(1., .88 / parkSun.y, smoothstep(.55, .98, dot(geometryNormal, (viewMatrix * vec4(0., 1., 0., 0.)).xyz)));')
 // People are lit a little more kindly than the ground: less of the shade's colour, and a bit more light.
 const KIND = 'getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );'
-const PERSON = LIT.replace(KIND, `${KIND}\n irradiance = mix(irradiance, vec3(dot(irradiance, vec3(.3, .5, .2))) * vec3(1.08, 1., .93), .72) * 1.24;`)
+const PERSON = LIT.replace(KIND, `${KIND}\n irradiance = mix(irradiance, vec3(dot(irradiance, vec3(.3, .5, .2))) * vec3(1.08, 1., .93), .72) * 1.24 + vec3(.33, .29, .26) * max(0., dot(geometryNormal, normalize(vec3(-.4, .25, 1.))));`)
 export interface Treat {
   /** Leaves ignore the map, because it is their own shadow, and let light through. */
   leafy?: boolean

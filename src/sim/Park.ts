@@ -5,6 +5,8 @@ const { PI, abs, atan2, ceil, cos, floor, hypot, max, min, round, sin } = Math, 
 /** Metres between the points of a path, the width of the pavement, and how far a junction reaches from its middle. */
 export const GAP = 0.5
 export const WIDTH = 5
+/** Height of the top of the seat, in metres above the bench's base. */
+export const SEAT = 0.456
 export const RIM = 12
 /** Metres per cell of the park's map. */
 export const CELL = 0.25
@@ -27,6 +29,8 @@ export interface Tree { x: number; z: number; /** Radius of the crown, and the h
 /** Somewhere a season puts something: a puddle, a sprinkler, a leaf pile, frost. */
 export interface Spot { x: number; z: number; path: number; heading: number; across: number; under: 'trees' | 'lawn' }
 export interface Where { x: number; z: number; heading: number }
+/** The centre of a seat, facing the path. Distances use the forward lane. */
+export interface Bench extends Where { path: number; s: number; across: number }
 
 /** Spaces points evenly along a line, keeping both ends. */
 function even(line: Point[], gap = GAP) {
@@ -65,6 +69,8 @@ export class Park {
   readonly paths: number
   readonly trees: Tree[] = []
   readonly bushes: Tree[] = []
+  readonly benches: Bench[] = []
+  readonly lamps: Where[] = []
   readonly spots: Spot[] = []
   /** The corner of the map, and its size in cells. */
   readonly x: number
@@ -92,6 +98,7 @@ export class Park {
       this.wet = { cells, columns, rows }
     }
     this.plant()
+    this.furnish()
     this.scatter()
   }
 
@@ -193,6 +200,31 @@ export class Park {
     const cx = Object.values(nodes).reduce((s, n) => s + n[0], 0) / Object.keys(nodes).length, cz = Object.values(nodes).reduce((s, n) => s + n[1], 0) / Object.keys(nodes).length
     const w = this.columns * CELL / 2 - 9, d = this.rows * CELL / 2 - 9
     for (let a = 0; a < 230; a++) { const t = a / 230 * TAU, k = 1 - random() * 0.09, c = cos(t), s = sin(t), q = (abs(c) ** 4 + abs(s) ** 4) ** -0.25; tree(cx + c * q * w * k, cz + s * q * d * k, random() < evergreen + 0.2, 0.9) }
+  }
+
+  /** Both the scenery and the skater need the same clear places beside the paths. */
+  private furnish() {
+    const { start, places } = this.data
+    const beside = (path: number, s: number, across: number, gap: number) => {
+      const p = this.at(this.lanes[path * 2]!, s), { heading } = p
+      const x = p.x - cos(heading) * across, z = p.z + sin(heading) * across
+      if (this.clear(x, z) > WIDTH / 2 + 0.4 && this.shore(x, z) > 1.2 && this.trees.every(t => hypot(t.x - x, t.z - z) > gap) && places.every(p => hypot(p.x - x, p.z - z) > 8.5))
+        return { x, z, heading, path, s, across }
+    }
+    const bench = (path: number, s: number, side: number) => {
+      const p = beside(path, s, side * 3.42, 1.3)
+      if (p && this.bushes.every(b => hypot(b.x - p.x, b.z - p.z) > b.r + 0.55))
+        this.benches.push({ ...p, heading: p.heading + side * PI / 2 })
+    }
+    bench(start, 14.1, 1)
+    for (let i = 0; i < this.paths; i++) {
+      const { length } = this.lanes[i * 2]!
+      for (let s = i === start ? 52 : 26, k = i; s < length - 12; s += 43, k++) bench(i, s, k % 2 ? 1 : -1)
+      for (let s = 17, k = i; s < length - 8; s += 31, k++) {
+        const p = beside(i, s, k % 2 ? 3.05 : -3.05, 0.8)
+        if (p && this.benches.every(b => hypot(b.x - p.x, b.z - p.z) > 1.3)) this.lamps.push(p)
+      }
+    }
   }
 
   private scatter() {

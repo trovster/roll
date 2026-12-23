@@ -64,7 +64,7 @@ label input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; 
 .words input:checked + span { background: var(--ink); color: var(--cream); font-weight: 600; }
 #sheet-season { align-content: stretch; }
 [data-key='season'], [data-key='season'] label { display: grid; }
-[data-key='season'] div { display: grid; grid-template-columns: 1fr 1fr; }
+[data-key='helmetStyle'] div, [data-key='season'] div { display: grid; grid-template-columns: 1fr 1fr; }
 [data-key='season'] span { font-size: 18px; border-bottom: 7px solid var(--leaf); border-radius: 15px 15px 8px 8px; }
 .tones div { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); margin: 0 -3px; }
 .tones label { height: 44px; display: grid; place-items: center; }

@@ -2,7 +2,7 @@ import { PARKS, PARK_IDS } from '../sim/Parks.ts'
 import type { ParkId } from '../sim/Parks.ts'
 import { SEASON_IDS } from '../sim/Shade.ts'
 import type { Season } from '../sim/Shade.ts'
-import { BODY_IDS, OUTFITS, OUTFIT_IDS, SKATES, SKATE_IDS } from '../skater/Skater.ts'
+import { BODY_IDS, HELMETS, HELMET_IDS, OUTFITS, OUTFIT_IDS, SKATES, SKATE_IDS } from '../skater/Skater.ts'
 import type { Look, OutfitId } from '../skater/Skater.ts'
 import { TRAIL_IDS } from './Effects.ts'
 import type { TrailId } from './Effects.ts'
@@ -38,7 +38,7 @@ const colour = (value: unknown) => typeof value === 'string' && /^#[0-9a-f]{6}$/
 /** Anyone at all, in summer. */
 function stranger(): Choice {
   const outfit = some(OUTFIT_IDS.filter(id => !UNLOCKS.some(u => u.id === id)))
-  return { body: some(BODY_IDS), skates: some(SKATE_IDS), outfit, skin: some(SKIN)[0], hair: some(HAIR.slice(0, 6))[0], helmet: some(PAINT)[0], main: OUTFITS[outfit].main, second: OUTFITS[outfit].second, boots: some(PAINT.slice(0, 1).concat(PAINT.slice(2)))[0], wheels: some(PAINT.slice(2))[0], lights: false, trail: 'none', season: 'summer', park: 'bandstand', colours: {} }
+  return { body: some(BODY_IDS), skates: some(SKATE_IDS), outfit, skin: some(SKIN)[0], hair: some(HAIR.slice(0, 6))[0], helmetStyle: 'urban', helmet: some(PAINT)[0], main: OUTFITS[outfit].main, second: OUTFITS[outfit].second, boots: some(PAINT.slice(0, 1).concat(PAINT.slice(2)))[0], wheels: some(PAINT.slice(2))[0], lights: false, trail: 'none', season: 'summer', park: 'bandstand', colours: {} }
 }
 export function readChoice(): Choice {
   const choice = stranger()
@@ -46,7 +46,7 @@ export function readChoice(): Choice {
     // Anything missing or unknown keeps its random value.
     const kept = JSON.parse(localStorage.getItem(LOOK) ?? 'null') as Record<string, unknown> | null
     if (!kept) return choice
-    const lists = { body: BODY_IDS, skates: SKATE_IDS, outfit: OUTFIT_IDS, trail: TRAIL_IDS, season: SEASON_IDS, park: PARK_IDS } as const
+    const lists = { body: BODY_IDS, helmetStyle: HELMET_IDS, skates: SKATE_IDS, outfit: OUTFIT_IDS, trail: TRAIL_IDS, season: SEASON_IDS, park: PARK_IDS } as const
     for (const [k, list] of Object.entries(lists)) Object.assign(choice, { [k]: pick<string>(list, kept[k]) ?? choice[k as keyof Choice] })
     for (const k of ['skin', 'hair', 'helmet', 'boots', 'wheels'] as const) choice[k] = colour(kept[k]) ?? choice[k]
     for (const id of OUTFIT_IDS) { const pair = (kept.colours as Record<string, unknown[]> | undefined)?.[id], a = colour(pair?.[0]), b = colour(pair?.[1]); if (a && b) choice.colours[id] = [a, b] }
@@ -98,7 +98,7 @@ export class Wardrobe {
     set('skates', this.words('skates', 'Skates', SKATE_IDS.map(id => [id, SKATES[id].name])), this.tones('boots', 'Boots', PAINT), this.tones('wheels', 'Wheels', PAINT),
       this.has('lights', 'on') ? this.words('lights', 'Lights', [['', 'Lights off'], ['on', 'Lights on']]) : undefined,
       trails.length > 1 ? this.words('trail', 'Trail', trails.map(id => [id, { none: 'No trail', petals: 'Petals', rainbow: 'Rainbow' }[id]])) : undefined)
-    set('helmet', this.tones('helmet', 'Helmet', PAINT))
+    set('helmet', this.words('helmetStyle', 'Helmet style', HELMET_IDS.map(id => [id, HELMETS[id]])), this.tones('helmet', 'Helmet colour', PAINT))
     set('outfit', this.words('outfit', 'Outfit', OUTFIT_IDS.filter(id => this.has('outfit', id)).map(id => [id, OUTFITS[id].name])), this.tones('main', 'Main colour', PAINT), this.tones('second', 'Second colour', PAINT))
     set('season', this.words('season', 'Season', SEASON_IDS.map(id => [id, SEASONS[id].name])))
     set('park', this.words('park', 'Park', parks.map(id => [id, PARKS[id].name])), Object.assign(document.createElement('p'), { textContent: PARKS[choice.park].about }))
@@ -114,7 +114,7 @@ export class Wardrobe {
     input.addEventListener('change', () => this.choose(key, value))
     return input
   }
-  private words(key: 'body' | 'skates' | 'outfit' | 'season' | 'park' | 'trail' | 'lights', name: string, options: readonly (readonly [string, string])[]) {
+  private words(key: 'body' | 'helmetStyle' | 'skates' | 'outfit' | 'season' | 'park' | 'trail' | 'lights', name: string, options: readonly (readonly [string, string])[]) {
     const { set, list } = this.group('words', name), now = key === 'lights' ? (this.choice.lights ? 'on' : '') : this.choice[key]
     for (const [id, text] of options) { const label = document.createElement('label'), span = Object.assign(document.createElement('span'), { textContent: text }); if (key === 'season') span.style.setProperty('--leaf', id === 'winter' ? SEASONS.winter.water : SEASONS[id as Season].leaves[0]!); label.append(this.option(key, id, id === now), span); list.append(label) }
     set.dataset.key = key

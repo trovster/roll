@@ -12,8 +12,12 @@
     "build": "tsc && vite build",
     "test": "node --test tests/*.test.mjs",
     "preview": "vite preview --host 0.0.0.0",
+    "turnarounds": "blender --background --factory-startup --python-exit-code 1 --python scripts/skater/turnarounds.py",
+    "models": "node scripts/skater/export.mjs && blender --background --factory-startup --python-exit-code 1 --python scripts/skater/studio.py",
+    "helmets": "blender --background --factory-startup --python-exit-code 1 --python scripts/skater/helmets.py",
     "startup": "python3 scripts/startup-images.py > /dev/null",
-    "artwork": "node scripts/artwork.mjs && npm run startup"
+    "artwork": "node scripts/artwork.mjs && npm run startup",
+    "faces": "blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/skater/faces.py --"
   },
   "dependencies": {
     "@fontsource/fredoka": "^5.3.1",

@@ -6,7 +6,7 @@
 
 A relaxing skating game, built with three.js. Dress your skater, pick a season and roll through the park, in and out of the sun. There's no score, no timer and no way to fail.
 
-Choose inline skates or quads, one of five outfits (80s neon, roller derby, summer, winter or business) and the colours of everything. Then let go and they'll skate by themselves for as long as you like to watch, or take over whenever you want.
+Choose inline skates or quads, a helmet (urban, full face, mountain or road) and one of seven starting outfits (training, street, 80s neon, roller derby, summer, winter or business). Pick the colours of everything. Then let go and they'll skate by themselves for as long as you like to watch, or take over whenever you want.
 
 Sunshine fills the small sun in the corner and shade cools it. Fill it up and everything turns golden. Each season brings its own things to roll through: puddles and petals, sprinklers and their rainbows, piles of leaves, or frost.
 
@@ -31,7 +31,7 @@ Use Node 24 (`.nvmrc`). Run `npm ci`, then `npm run dev`. `npm test` checks the 
 
 Add these to the URL to jump to a view:
 
-- `?season=spring|summer|autumn|winter`, `?park=bandstand|riverside|arboretum` and `?outfit=neon|derby|summer|winter|business|disco|raincoat` choose for you.
+- `?season=spring|summer|autumn|winter`, `?park=bandstand|riverside|arboretum`, `?helmet=urban|full-face|mountain|road` and `?outfit=training|street|neon|derby|summer|winter|business|disco|raincoat` choose for you.
 - `?at=` skips the wardrobe: `pond`, `tunnel`, `woods`, `bandstand` or `lawn` in Bandstand Park, `bridge`, `promenade` or `boathouse` in Riverside, and `glasshouse`, `woods` or `pond` in the Arboretum. `?at=4,60` starts 60 metres along lane 4.
 - `?glow=1` is always golden.
 - `?touch` shows the touch wording on a computer.
@@ -43,7 +43,7 @@ Add these to the URL to jump to a view:
 
 A park is a small network of paths where every junction joins exactly three, so there's only ever one question, left or right, and no dead ends. `src/sim/Shade.ts` works out one map of light for each park and season from the trees and the sun. The ground is painted from it and the glow reads it, so what you see is always what you feel.
 
-The skater is code, not a model. `src/skater/` builds one figure with a skeleton from the chosen body, outfit and skates, and works out every pose from how they're moving. To add an outfit, add a function to `Outfits.ts`. To add a park, add its junctions and paths to `src/sim/Parks.ts`; the tests check that it joins up and that enough of it is sunny.
+The game fits a Blender helmet to the chosen skater and builds the body, clothing and skates around one skeleton. The [skater guide](docs/skater.md) shows the renders and explains how to export the rigged GLBs and Blender scene. To add a park, add its junctions and paths to `src/sim/Parks.ts`; the tests check that it joins up and that enough of it is sunny.
 
 - `src/sim/`: the parks, the light and the skating. It doesn't use three.js and runs on a fixed 60 Hz step, so tests can replay it exactly.
 - `src/skater/`: the body, skates, outfits and movement.
@@ -63,4 +63,4 @@ The build also emits `sw.js`, which stores the whole game so that it plays offli
 
 ## Assets
 
-The skater and the parks are built in code, and the sound and music are synthesised, so there are no models, textures or recordings to download. The logo, icons and social card are described in [docs/artwork.md](docs/artwork.md). The lettering in the game is [Fredoka](https://github.com/hafontia/Fredoka-One) (SIL Open Font License). The licences are in `public/assets/licenses/`.
+The helmet shapes load from `public/assets/models/helmets.bin` and are cached offline with the game. The rest of the skater and the parks are built in code. The sound and music are synthesised. The logo, icons and social card are described in [docs/artwork.md](docs/artwork.md). The lettering in the game is [Fredoka](https://github.com/hafontia/Fredoka-One) (SIL Open Font License). The licences are in `public/assets/licenses/`.

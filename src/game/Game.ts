@@ -2,7 +2,7 @@ import { CircleGeometry, Float32BufferAttribute, Mesh, MeshBasicMaterial, NoTone
 import type { BufferGeometry } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { clamp, lerp, smooth } from '../sim/Noise.ts'
-import { Park } from '../sim/Park.ts'
+import { Park, SEAT } from '../sim/Park.ts'
 import { PARKS } from '../sim/Parks.ts'
 import type { ParkId } from '../sim/Parks.ts'
 import { Light, sunOf } from '../sim/Shade.ts'
@@ -11,8 +11,8 @@ import { CRUISE, STEP, Skate } from '../sim/Skate.ts'
 import type { Happening } from '../sim/Skate.ts'
 import { STILL } from '../skater/Pose.ts'
 import type { Doing } from '../skater/Pose.ts'
-import { Skater } from '../skater/Skater.ts'
-import type { OutfitId } from '../skater/Skater.ts'
+import { OUTFITS, Skater } from '../skater/Skater.ts'
+import type { HelmetId, OutfitId } from '../skater/Skater.ts'
 import { SCALE } from '../skater/Body.ts'
 import { Daylight, treat } from './Daylight.ts'
 import { Effects } from './Effects.ts'
@@ -23,7 +23,7 @@ import { Sound, readMuted, saveMuted } from './Sound.ts'
 import { UNLOCKS, Wardrobe, readChoice, readTotal, saveTotal, unlocked } from './Wardrobe.ts'
 import type { Choice, Tab } from './Wardrobe.ts'
 
-export interface Options { season?: Season; park?: ParkId; outfit?: OutfitId; /** Where to start rolling, instead of at the wardrobe. */ at?: string; golden: boolean; stats: boolean }
+export interface Options { season?: Season; park?: ParkId; outfit?: OutfitId; helmetStyle?: HelmetId; /** Where to start rolling, instead of at the wardrobe. */ at?: string; golden: boolean; stats: boolean }
 type State = 'dressing' | 'lacing' | 'rolling' | 'paused' | 'photo'
 /** Where the camera is, what it looks at, and where that sits on the screen, in pixels from its middle. */
 interface Shot { eye: Vector3; at: Vector3; fov: number; roll: number; dx: number; dy: number }
@@ -120,7 +120,11 @@ export class Game {
     this.scene.add(this.skater.root, this.effects.root, this.blob)
 
     this.choice = readChoice()
-    for (const k of ['season', 'park', 'outfit'] as const) if (options[k]) Object.assign(this.choice, { [k]: options[k] })
+    for (const k of ['season', 'park', 'outfit', 'helmetStyle'] as const) if (options[k]) Object.assign(this.choice, { [k]: options[k] })
+    if (options.outfit) {
+      const preset = OUTFITS[options.outfit]
+      ;[this.choice.main, this.choice.second] = this.choice.colours[options.outfit] ?? [preset.main, preset.second]
+    }
     this.wardrobe = new Wardrobe(root, this.choice, this.begun, what => {
       this.wake(); this.sound?.tap()
       if (what === 'look') return this.dress()
@@ -212,7 +216,7 @@ export class Game {
   /** Back to the wardrobe, wherever they are. */
   private undress() {
     this.keep(); this.wardrobe.refresh(this.kept)
-    Object.assign(this.skate, { speed: 0, drift: 0, air: 0, rise: 0, spin: 0, crouch: 0, brake: 0, pushed: 99 })
+    Object.assign(this.skate, { rest: undefined, speed: 0, drift: 0, air: 0, rise: 0, spin: 0, crouch: 0, brake: 0, pushed: 99 })
     this.yaw = this.skate.where().heading; this.turned = 0
     this.face(); this.cutTo(); this.enter('dressing')
   }
@@ -274,7 +278,8 @@ export class Game {
   /** One thing at a time, and only the first time. */
   private hint() {
     const { coarse, learnt } = this, hint = byId('hint'), lines: [string, string, string][] = [['push', 'Tap to push off', 'Press ↑ to push off, or click'], ['carve', 'Slide your thumb to carve', 'Press ← or → to carve, or drag'], ['crouch', 'Hold to crouch and coast', 'Hold C to crouch and coast'], ['hop', 'Flick up to hop', 'Press Space to hop']]
-    const line = this.state === 'rolling' ? lines.find(([id]) => !learnt.has(id)) : undefined, text = line?.[coarse ? 1 : 2] ?? ''
+    const line = this.state === 'rolling' ? lines.find(([id]) => !learnt.has(id)) : undefined
+    const text = this.state === 'rolling' && this.skate.rest ? (coarse ? 'Tap to skate again' : 'Press ↑ or click to skate again') : line?.[coarse ? 1 : 2] ?? ''
     if (text && hint.textContent !== text) hint.textContent = text
     hint.classList.toggle('off', !text)
   }
@@ -322,7 +327,7 @@ export class Game {
     }
   }
   private roll(dt: number) {
-    const { skate, input } = this, hands = input.read()
+    const { skate, input } = this, hands = input.read(), rest = skate.rest
     this.accumulator += dt
     while (this.accumulator >= STEP) {
       this.accumulator -= STEP; skate.step(hands)
@@ -331,6 +336,7 @@ export class Game {
     }
     for (const h of skate.happened) this.happen(h)
     skate.happened.length = 0
+    if (skate.rest !== rest) this.hint()
     if (Math.abs(hands.carve) > 0.35) this.learn('carve')
     if (skate.crouch > 0.7) this.learn('crouch')
     if (this.begun + skate.total - this.kept > 120) this.keep()
@@ -346,13 +352,15 @@ export class Game {
 
   private draw(dt: number) {
     const { skate, skater, doing, camera, view, day, follow } = this, rolling = this.state === 'rolling' || this.state === 'paused' || this.state === 'photo', extra = rolling ? skate.speed * this.accumulator : 0
-    const here = skate.where(extra, skate.across + skate.drift * this.accumulator), ground = skate.park.height(here.x, here.z)
+    const here = skate.position(extra, skate.across + skate.drift * this.accumulator), ground = skate.park.height(here.x, here.z)
+    const rest = skate.rest, bench = rest?.bench
     this.at.set(here.x, ground, here.z)
 
     // The skater.
     const soon = skate.where(extra + 1.2, 0), bend = -wrap(soon.heading - here.heading) / 1.2 * skate.speed ** 2 / 9.81
     follow.bend += (bend - follow.bend) * ease(6, dt)
     Object.assign(doing, {
+      rest: rest && bench ? { progress: rest.progress, seat: (skate.park.height(bench.x, bench.z) + SEAT - ground) / SCALE[this.choice.body] } : undefined,
       time: doing.time + dt, speed: rolling ? skate.speed : 0, stride: skate.stride, crouch: skate.crouch, brake: skate.brake, air: skate.air, rise: skate.rise, spin: skate.spin, pushed: skate.pushed, landed: doing.landed + dt,
       lean: rolling ? clamp(skate.drift / 2.2 * 0.85 + follow.bend * 1.5, -1.15, 1.15) : 0, look: lerp(doing.look, rolling ? skate.way : 0, ease(3.2, dt)),
       still: lerp(doing.still, rolling ? 0 : 1, ease(rolling ? 3.5 : 5, dt)), striding: lerp(doing.striding, rolling ? skate.striding : 0, ease(8, dt)), lace: this.state === 'lacing' ? clamp(this.lacing / LACE, 0, 1) : 0,
@@ -361,7 +369,7 @@ export class Game {
     const slip = rolling ? Math.atan2(skate.drift, Math.max(3, skate.speed)) * 0.55 : 0, want = rolling ? here.heading - slip : this.facing + this.turned + this.swing
     this.yaw = this.state === 'dressing' && this.drag ? want : this.yaw + wrap(want - this.yaw) * (this.shown ? ease(rolling ? (this.moving < 1 ? 3 : 14) : 7, dt) : 1)
     const d = 0.6, slope = (skate.park.height(here.x + Math.sin(this.yaw) * d, here.z + Math.cos(this.yaw) * d) - skate.park.height(here.x - Math.sin(this.yaw) * d, here.z - Math.cos(this.yaw) * d)) / (2 * d)
-    skater.root.position.set(here.x, ground + skate.air, here.z); skater.root.rotation.set(-Math.atan(slope), this.yaw, 0, 'YXZ')
+    skater.root.position.set(here.x, ground + skate.air, here.z); skater.root.rotation.set(-Math.atan(slope) * smooth(0.68, 0, rest?.progress ?? 0), this.yaw, 0, 'YXZ')
     skater.update(doing, dt); skater.root.updateMatrixWorld()
     this.blob.position.set(here.x, ground + 0.012, here.z); this.blob.material.opacity = 0.3 * smooth(0.7, 0, skate.air); this.blob.scale.setScalar(1 + skate.air)
 
@@ -426,7 +434,17 @@ export class Game {
     eye.y = lerp(skate.park.height(eye.x, eye.z), ground, 0.4) + 1.9 + narrow * 0.35
     const at = new Vector3(here.x + follow.x, 0, here.z + follow.z)
     at.y = lerp(skate.park.height(at.x, at.z), ground, 0.5) + 0.98 + skate.air * 0.25
-    return { eye, at, fov: 50 + narrow * 13 + (calm ? 0 : follow.wide * 6), roll: follow.roll, dx: 0, dy: narrow * this.height * 0.03 }
+    const fov = 50 + narrow * 13 + (calm ? 0 : follow.wide * 6)
+    if (skate.rest) {
+      // Look back at the seat from the path the skater came along.
+      const { bench, progress } = skate.rest, t = smooth(0, 1, progress)
+      const side = Math.sign(Math.sin(bench.heading - skate.where().heading))
+      const angle = bench.heading + side * 0.56, dist = 3.25 + narrow * 1.2
+      eye.lerp(new Vector3(bench.x + Math.sin(angle) * dist, ground + 1.39, bench.z + Math.cos(angle) * dist), t)
+      at.lerp(new Vector3(bench.x, ground + 0.79, bench.z), smooth(0, 0.8, progress))
+      return { eye, at, fov: lerp(fov, 36 + narrow * 10, t), roll: 0, dx: 0, dy: 0 }
+    }
+    return { eye, at, fov, roll: follow.roll, dx: 0, dy: narrow * this.height * 0.03 }
   }
 
   /** The small sun in the corner. */

@@ -32,6 +32,8 @@ export interface Doing {
   /** How much they're standing about rather than skating, and how far through lacing up: 0 to 1. */
   still: number
   lace: number
+  /** Progress from the path to the bench and seat height relative to the wheels, in rig space. */
+  rest?: { progress: number; seat: number }
 }
 export const STILL: Doing = { time: 0, speed: 0, stride: 0, striding: 0, lean: 0, crouch: 0, brake: 0, air: 0, rise: 0, spin: 0, pushed: 99, landed: 99, look: 0, still: 1, lace: 0 }
 
@@ -127,6 +129,19 @@ function standing(d: Doing): Frame {
     L: foot(0.095, 0, 0.055 + roll, 9), R: foot(0.095, 0, -0.03 - roll, 13), l: arm(2 + 2 * s, 13 + t, 24, 14), r: arm(-2 - 3 * s, 14 - t, 30, 16),
   }
 }
+/** Plant the wheels first, then send the hips back and settle the hands on the thighs. */
+function sit(f: Frame, time: number, progress: number, height: number) {
+  const down = smooth(0.59, 1, progress), shift = sin(PI * down), breath = sin(1.65 * time)
+  const turn = sin(0.53 * time) * 11 + sin(0.25 * time) * 8
+  const reach = 24 * shift, arms = (s: number) => arm(16 + reach + s * 2, 5 + 15 * shift, 50 - s * 3, 15)
+  blend(f, {
+    x: 0, y: lerp(0.91, height, down), z: -0.032 - 0.444 * down,
+    hipPitch: 8 + 17 * shift - 6 * down, hipTurn: 0, hipTip: 0, pitch: 8 + 10 * shift + breath, turn: turn * 0.12, tip: 0,
+    headPitch: 3 + 11 * shift + breath, headTurn: turn, headTip: 2 * sin(time * 0.68),
+    L: foot(0.155, 0, 0.054, 10), R: foot(0.14, 0, -0.035, 7),
+    l: arms(1), r: arms(-1),
+  }, smooth(0, 0.58, progress))
+}
 /** Down to the left boot, a tug on the laces, and up again. */
 const lacing = (d: Doing): Frame => {
   const tug = 6 * sin(clamp((d.lace - 0.3) / 0.45, 0, 1) * TAU * 2)
@@ -197,6 +212,11 @@ export class Pose {
     for (const [side, k] of [[f.L, 1], [f.R, -1]] as const) { side.on += k * lean * -0.075; side.edge += k * tilt * 0.92; side.out += 0.022 * abs(lean) }
     f.l.out += max(0, lean) * 22 + max(0, -lean) * 6; f.r.out += max(0, -lean) * 22 + max(0, lean) * 6
     f.headTurn -= d.look * 34; f.turn -= d.look * 5
+    if (d.rest) {
+      // The standing frame accounts for sole thickness. A seat fixes hip height independently of the skates.
+      const seat = d.rest.seat + 0.1 - (this.lift - TALL.ankle - 0.1)
+      sit(f, d.time, d.rest.progress, seat)
+    }
 
     this.trunk(f)
     this.leg(f, f.L, 1); this.leg(f, f.R, -1)
@@ -263,7 +283,7 @@ export class Pose {
 
   private face(d: Doing, dt: number) {
     this.blink = this.blink <= 0 ? 2.2 + 3.2 * abs(sin(d.time * 7.3)) : this.blink - dt
-    this.bones.Eyes!.scale.y = abs(this.blink - 0.08) < 0.07 ? 0.12 : 1
+    this.bones.Eyes!.scale.y = lerp(0.025, 1, smooth(0.018, 0.107, abs(this.blink - 0.105)))
   }
 
   private trail(d: Doing, lean: number, f: Frame, dt: number) {
