@@ -19,6 +19,12 @@ const PLAIN = 46
 const FAR = 200
 const m = new Matrix4(), q = new Quaternion(), at = new Vector3(), size = new Vector3(), UP = new Vector3(0, 1, 0), tint = new Color()
 const place = (x: number, y: number, z: number, turn: number, sx = 1, sy = sx, sz = sx) => new Matrix4().compose(at.set(x, y, z), q.setFromAxisAngle(UP, turn), size.set(sx, sy, sz))
+/** Something flat, leaning with the hill so that its uphill side doesn't sink into the path. */
+export const lay = (park: Park, s: Where, r: number) => {
+  const lying = place(s.x, park.height(s.x, s.z) + 0.022, s.z, s.heading, r, 1, r * 1.25), e = lying.elements
+  for (const i of [0, 8]) e[i + 1] = (park.height(s.x + e[i]!, s.z + e[i + 2]!) - park.height(s.x - e[i]!, s.z - e[i + 2]!)) / 2
+  return lying
+}
 
 interface Item { x: number; z: number; r: number; matrix: Matrix4; colour: Color }
 /** Many of the same thing. Only those the camera could see are drawn, and those far away are simpler. */
@@ -259,7 +265,7 @@ float specks(vec2 p, float size, float much, float blur) { vec2 c = floor(p / si
       g.setAttribute('position', new Float32BufferAttribute(points.filter((_, i) => i % 4 < 3), 3)); g.setAttribute('normal', new Float32BufferAttribute(points.filter((_, i) => i % 4 < 3).map((_, i) => i % 3 === 1 ? 1 : 0), 3))
       g.setAttribute('color', new Float32BufferAttribute(points.flatMap((v, i) => i % 4 === 3 ? [1, 1, 1, v] : []), 4)); g.setIndex(index)
       const mesh = this.own(new InstancedMesh(g, this.material(new MeshLambertMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { pars: 'uniform vec3 above;', paint, uniforms: { above: { value: new Color(p.sky) } } }), max(1, list.length)))
-      list.forEach((s, i) => mesh.setMatrixAt(i, place(s.x, park.height(s.x, s.z) + 0.012, s.z, s.heading, r, 1, r * 1.25))); mesh.count = list.length; mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.receiveShadow = true
+      list.forEach((s, i) => mesh.setMatrixAt(i, lay(park, s, r))); mesh.count = list.length; mesh.frustumCulled = false; mesh.renderOrder = 1; mesh.receiveShadow = true
     }
     if (season === 'spring') {
       patches('puddle', 1.05, 'vec3 eye = normalize(cameraPosition - vPark); diffuseColor.rgb = mix(above * .55 + .05, above * .9 + .28, pow(1. - eye.y, 1.6)); diffuseColor.a *= .92; diffuseColor.rgb += .16 * smoothstep(.93, 1., sin(vPark.x * 5. + sin(vPark.z * 4. + parkTime)));', 0.95)

@@ -314,7 +314,8 @@ export class Game {
   // Every frame
 
   private frame(now: number) {
-    const ms = now - this.last, dt = Math.min(0.1, ms / 1000)
+    // The first frame can be stamped before the game was made, and time mustn't run backwards.
+    const ms = Math.max(0, now - this.last), dt = Math.min(0.1, ms / 1000)
     this.last = now
     if (this.state === 'paused' && this.shot) return
     this.pace(ms)
