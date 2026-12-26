@@ -4,6 +4,10 @@
 
 > **Lace up, slow down.**
 
+[![Play Roll](play-the-game.svg)](https://roll.games.trovster.com)
+<br>
+[Find out more](https://games.trovster.com/roll/)
+
 A relaxing skating game, built with three.js. Dress your skater, pick a season and roll through the park, in and out of the sun. There's no score, no timer and no way to fail.
 
 Choose inline skates or quads, a helmet (urban, full face, mountain or road) and one of seven starting outfits (training, street, 80s neon, roller derby, summer, winter or business). Pick the colours of everything. Then let go and they'll skate by themselves for as long as you like to watch, or take over whenever you want.
